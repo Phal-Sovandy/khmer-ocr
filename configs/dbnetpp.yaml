@@ -1,0 +1,35 @@
+name: DBNetPP_r18
+seed: 42
+data:
+  root: data_det/
+  train_ann: data_det/train.jsonl
+  val_ann: data_det/val.jsonl
+  test_ann: data_det/test.jsonl
+  size: 960                 # long side, must be divisible by 32
+  aug: true
+model:
+  backbone: resnet18        # resnet18 | resnet34 | resnet50
+  pretrained: true          # ImageNet weights (downloaded by torchvision)
+  inner: 256
+  use_asf: true             # false = plain DBNet neck
+  k: 50
+loss:
+  alpha: 5.0
+  beta: 10.0
+  ohem: 3.0
+post:
+  thresh: 0.3
+  box_thresh: 0.6
+  unclip_ratio: 1.5
+  min_size: 3
+train:
+  epochs: 200
+  batch_size: 8
+  lr: 0.001
+  weight_decay: 0.0001
+  warmup_epochs: 2
+  grad_clip: 5.0
+  amp: true
+  num_workers: 4
+  eval_every: 5
+out_dir: experiments

@@ -1,0 +1,24 @@
+name: A1_svtr_tiny_scratch
+seed: 42
+data:
+  root: data/
+  train_list: data/train.tsv     # each line: relative_image_path<TAB>text
+  val_list: data/val.tsv
+  test_list: data/test.tsv
+  unit: grapheme                 # grapheme | codepoint (freeze across ALL experiments)
+  img_h: 32
+  img_w: 400                     # T = img_w // 4 = 100 (deviation D1)
+model:
+  variant: tiny
+  drop_path_rate: 0.1
+train:
+  epochs: 100
+  batch_size: 64
+  lr: 0.0005
+  weight_decay: 0.05
+  warmup_epochs: 2
+  grad_clip: 5.0
+  amp: true
+  num_workers: 4
+  deterministic: false
+out_dir: experiments
