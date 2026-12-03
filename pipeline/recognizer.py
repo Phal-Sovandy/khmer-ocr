@@ -4,15 +4,16 @@ import torch
 import yaml
 from PIL import Image
 
-from datasets.preprocessing import Vocab
-from datasets.recognition_dataset import image_to_tensor
+from khmer_data.preprocessing import Vocab
+from khmer_data.recognition_dataset import image_to_tensor
 from models.factory import build_model
+from training.trainer import get_device
 
 
 class Recognizer:
     """Loads a trained recognition experiment dir (config.yaml, vocab.json, best.pt)."""
     def __init__(self, exp_dir, ckpt="best.pt", device=None, batch_size=32):
-        self.device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.device = device or get_device()
         cfg = yaml.safe_load(open(os.path.join(exp_dir, "config.yaml")))
         self.vocab = Vocab.load(os.path.join(exp_dir, "vocab.json"))
         self.model = build_model(cfg, self.vocab)

@@ -17,7 +17,7 @@ from detection.detector import DBDetector
 from detection.loss import DBLoss
 from detection.metrics import evaluate_detector
 from detection.model import build_detector
-from training.trainer import set_seed
+from training.trainer import get_device, set_seed
 
 
 def main():
@@ -32,13 +32,13 @@ def main():
     os.makedirs(out, exist_ok=True)
     shutil.copy(args.config, os.path.join(out, "config.yaml"))
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = get_device()
     model = build_detector(cfg["model"]).to(device)
     print("params (M):", sum(p.numel() for p in model.parameters()) / 1e6)
     crit = DBLoss(cfg["loss"]["alpha"], cfg["loss"]["beta"], cfg["loss"]["ohem"])
     ds = DetDataset(d["train_ann"], d["root"], d["size"], train=True, aug=d.get("aug", True))
     loader = DataLoader(ds, t["batch_size"], shuffle=True, num_workers=t["num_workers"],
-                        pin_memory=True, drop_last=True)
+                        pin_memory=device.type == "cuda", drop_last=True)
     val_recs = read_annotations(d["val_ann"], d["root"])
 
     opt = torch.optim.Adam(model.parameters(), lr=t["lr"], weight_decay=t["weight_decay"])

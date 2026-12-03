@@ -1,0 +1,16 @@
+
+out_dir: data_built/khmer_lines_v1
+max_graphemes: 100          # CTC limit: img_w 400 / 4 = 100 steps
+split: {val: 0.05, test: 0.05}
+dedup_text: false           # true = keep only one image per distinct text
+sources:
+  - name: SoyVitou/khmer-handwritten-dataset-4.2k
+    revision: null          # pin a commit hash once you're happy
+    splits: null            # null = use all splits of that dataset
+    image_col: image
+    text_col: text
+  - name: Thareah/khmer-handwriting
+    revision: null
+    splits: null
+    image_col: image
+    text_col: text

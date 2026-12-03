@@ -6,10 +6,10 @@ import torch
 import yaml
 from torch.utils.data import DataLoader
 
-from datasets.preprocessing import Vocab, read_list, check_split_leakage
-from datasets.recognition_dataset import RecognitionDataset, collate
+from khmer_data.preprocessing import Vocab, read_list, check_split_leakage
+from khmer_data.recognition_dataset import RecognitionDataset, collate
 from models.factory import build_model          # re-exported for evaluate.py
-from training.trainer import Trainer, set_seed
+from training.trainer import Trainer, get_device, set_seed
 
 
 def make_loader(rows, cfg, vocab, shuffle):
@@ -17,7 +17,7 @@ def make_loader(rows, cfg, vocab, shuffle):
     ds = RecognitionDataset(rows, d["root"], vocab, d["img_h"], d["img_w"], max_len=d["img_w"] // 4)
     print(f"{len(ds)} samples, {ds.skipped} skipped (empty / longer than T)")
     return DataLoader(ds, cfg["train"]["batch_size"], shuffle=shuffle, collate_fn=collate,
-                      num_workers=cfg["train"]["num_workers"], pin_memory=True, drop_last=shuffle)
+                      num_workers=cfg["train"]["num_workers"], pin_memory=torch.cuda.is_available(), drop_last=shuffle)
 
 
 def main():
@@ -43,7 +43,7 @@ def main():
         vocab = Vocab.build([t for _, t in tr], d["unit"]); vocab.save(vp)
     print("vocab size (incl. blank):", len(vocab))
 
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = get_device()
     model = build_model(cfg, vocab)
     print("params (M):", sum(p.numel() for p in model.parameters()) / 1e6)
 

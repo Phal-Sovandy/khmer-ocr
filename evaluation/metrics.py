@@ -1,7 +1,8 @@
-from datasets.preprocessing import normalize, tokenize
+from khmer_data.preprocessing import normalize, tokenize
 
 
 def edit_distance(a, b):
+    """Levenshtein distance"""
     prev = list(range(len(b) + 1))
     for i, x in enumerate(a, 1):
         cur = [i]

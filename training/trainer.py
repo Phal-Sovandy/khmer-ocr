@@ -11,6 +11,15 @@ import torch.nn as nn
 from evaluation.metrics import compute_metrics
 
 
+def get_device():
+    """CUDA if available, else Apple GPU (MPS), else CPU."""
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    if torch.backends.mps.is_available():
+        return torch.device("mps")
+    return torch.device("cpu")
+
+
 def set_seed(seed, deterministic=False):
     random.seed(seed); np.random.seed(seed)
     torch.manual_seed(seed); torch.cuda.manual_seed_all(seed)

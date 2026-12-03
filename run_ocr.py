@@ -33,6 +33,5 @@ def main():
             cv2.putText(vis, str(k), tuple(p[0]), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
         cv2.imwrite(a.out + "_vis.jpg", vis)
 
-
 if __name__ == "__main__":
     main()

@@ -1,0 +1,22 @@
+name: A1_svtr_tiny_scratch
+seed: 42
+data:
+  hf_path: data_built/khmer_lines_v1/splits
+  unit: grapheme
+  img_h: 32
+  img_w: 400
+  # limit: null            # set to 200 for the smoke test
+model:
+  variant: tiny
+  drop_path_rate: 0.1
+train:
+  epochs: 100
+  batch_size: 64
+  lr: 0.0005
+  weight_decay: 0.05
+  warmup_epochs: 2
+  grad_clip: 5.0
+  amp: true
+  num_workers: 4
+  deterministic: false
+out_dir: experiments

@@ -1,0 +1,14 @@
+# generated data and runs
+data/
+data_built/
+experiments/
+checkpoints/
+logs/
+
+# Python
+__pycache__/
+*.pyc
+
+# OS / editor
+.DS_Store
+.ipynb_checkpoints/

@@ -5,7 +5,7 @@ import argparse
 import json
 import os
 
-from datasets.preprocessing import normalize
+from khmer_data.preprocessing import normalize
 from detection.dataset import load_rgb, read_annotations
 from detection.detector import DBDetector
 from detection.metrics import match, prf

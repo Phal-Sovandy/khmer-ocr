@@ -3,12 +3,13 @@ import torch
 from detection.dataset import resize_pad, to_tensor
 from detection.model import build_detector
 from detection.postprocess import DBPostProcess
+from training.trainer import get_device
 
 
 class DBDetector:
     """Inference wrapper. Checkpoints are self-contained (state dict + config)."""
     def __init__(self, model, cfg, device=None):
-        self.device = device or torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.device = device or get_device()
         self.model = model.to(self.device).eval()
         self.size = cfg["data"]["size"]
         p = cfg["post"]

@@ -6,9 +6,9 @@ import time
 import torch
 import yaml
 
-from datasets.preprocessing import Vocab, read_list
+from khmer_data.preprocessing import Vocab, read_list
 from train import build_model, make_loader
-from training.trainer import Trainer
+from training.trainer import Trainer, get_device
 
 
 def main():
@@ -19,7 +19,7 @@ def main():
     cfg = yaml.safe_load(open(args.config))
     out = os.path.join(cfg["out_dir"], cfg["name"])
     vocab = Vocab.load(os.path.join(out, "vocab.json"))
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = get_device()
 
     model = build_model(cfg, vocab)
     ck_path = os.path.join(out, args.ckpt)

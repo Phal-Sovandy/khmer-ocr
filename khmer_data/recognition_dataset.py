@@ -45,3 +45,18 @@ def collate(batch):
     imgs, tgts, texts = zip(*batch)
     return (torch.stack(imgs), torch.cat(tgts),
             torch.tensor([len(t) for t in tgts], dtype=torch.long), list(texts))
+
+class HFRecognitionDataset(Dataset):
+    """Reads a Hugging Face dataset with columns image (PIL) and text (already normalized)."""
+    def __init__(self, hf_ds, vocab, img_h=32, img_w=400):
+        self.ds = hf_ds.select_columns(["image", "text"])
+        self.vocab, self.h, self.w = vocab, img_h, img_w
+
+    def __len__(self):
+        return len(self.ds)
+
+    def __getitem__(self, i):
+        row = self.ds[i]
+        ids = self.vocab.encode(row["text"])
+        return (image_to_tensor(row["image"].convert("RGB"), self.h, self.w),
+                torch.tensor(ids, dtype=torch.long), row["text"])
