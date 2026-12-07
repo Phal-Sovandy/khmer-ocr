@@ -1,0 +1,24 @@
+name: A1_svtr_tiny_scratch
+seed: 42
+data:
+  hf_path: data_built/khmer_lines_v1/splits
+  unit: grapheme
+  img_h: 48
+  img_w: 800
+  # limit: null            # set to 200 for the smoke test
+model:
+  variant: tiny
+  drop_path_rate: 0.1
+train:
+  epochs: 100
+  batch_size: 64
+  lr: 0.0005
+  weight_decay: 0.05
+  warmup_epochs: 2
+  restart_epochs: 14       # first cosine cycle length; cycles 14, 28, 56 -> 2 warmup + 98 = 100 epochs
+  restart_mult: 2          # each cycle is this many times longer than the previous
+  min_lr: 0.000001
+  grad_clip: 5.0
+  num_workers: 4
+  deterministic: false
+out_dir: experiments

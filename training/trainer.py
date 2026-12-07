@@ -1,0 +1,129 @@
+import json
+import os
+import random
+import time
+
+import numpy as np
+import torch
+import torch.nn as nn
+
+from evaluation.metrics import compute_metrics
+
+
+def get_device():
+    """CUDA if available, else Apple GPU (MPS), else CPU."""
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    if torch.backends.mps.is_available():
+        return torch.device("mps")
+    return torch.device("cpu")
+
+
+def set_seed(seed, deterministic=False):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+    if deterministic:
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
+        torch.use_deterministic_algorithms(True, warn_only=True)
+
+
+class Trainer:
+    def __init__(self, model, vocab, cfg, out_dir, device):
+        self.model, self.vocab, self.cfg, self.dir = model.to(device), vocab, cfg, out_dir
+        self.device = device
+        t = cfg["train"]
+        self.opt = torch.optim.AdamW(model.parameters(), lr=t["lr"], weight_decay=t["weight_decay"])
+        self.ctc = nn.CTCLoss(blank=0, zero_infinity=True)
+        self.epoch, self.best_cer = 0, float("inf")
+        self.sched, self._pending_sched = None, None
+        os.makedirs(out_dir, exist_ok=True)
+
+    def _make_sched(self, steps_per_epoch):
+        """Linear warmup, then cosine annealing with warm restarts. Stepped every batch,
+        so cycle lengths are in steps: restart_epochs, restart_epochs * restart_mult, ... epochs."""
+        t = self.cfg["train"]
+        warm = t["warmup_epochs"] * steps_per_epoch
+        cos = torch.optim.lr_scheduler.CosineAnnealingWarmRestarts(
+            self.opt, T_0=t["restart_epochs"] * steps_per_epoch,
+            T_mult=t["restart_mult"], eta_min=t["min_lr"])
+        if warm == 0:
+            return cos
+        warmup = torch.optim.lr_scheduler.LinearLR(self.opt, start_factor=1e-3, total_iters=warm)
+        return torch.optim.lr_scheduler.SequentialLR(self.opt, [warmup, cos], milestones=[warm])
+
+    def save(self, name):
+        torch.save({"model": self.model.state_dict(), "opt": self.opt.state_dict(),
+                    "sched": self.sched.state_dict(), "epoch": self.epoch,
+                    "best_cer": self.best_cer, "cfg": self.cfg},
+                   os.path.join(self.dir, name))
+
+    def resume(self, path):
+        ck = torch.load(path, map_location=self.device)
+        self.model.load_state_dict(ck["model"])
+        self.opt.load_state_dict(ck["opt"])
+        self.epoch, self.best_cer = ck["epoch"], ck["best_cer"]
+        self._pending_sched = ck.get("sched")        # loaded in fit(), once steps per epoch is known
+
+    def _loss(self, imgs, tgts, tlens):
+        logits = self.model(imgs)
+        lp = logits.log_softmax(-1).transpose(0, 1)     # (T,B,V)
+        ilens = torch.full((lp.size(1),), lp.size(0), dtype=torch.long)
+        return self.ctc(lp, tgts, ilens, tlens)
+
+    def train_epoch(self, loader):
+        self.model.train()
+        tot, n = 0.0, 0
+        for imgs, tgts, tlens, _ in loader:
+            imgs = imgs.to(self.device, non_blocking=True)
+            loss = self._loss(imgs, tgts, tlens)
+            self.opt.zero_grad(set_to_none=True)
+            loss.backward()
+            nn.utils.clip_grad_norm_(self.model.parameters(), self.cfg["train"]["grad_clip"])
+            self.opt.step()
+            self.sched.step()
+            tot += loss.item() * imgs.size(0)
+            n += imgs.size(0)
+        return tot / max(1, n)
+
+    @torch.no_grad()
+    def evaluate(self, loader):
+        self.model.eval()
+        preds, refs, tot, n = [], [], 0.0, 0
+        for imgs, tgts, tlens, texts in loader:
+            imgs = imgs.to(self.device)
+            logits = self.model(imgs)
+            lp = logits.log_softmax(-1).transpose(0, 1)
+            ilens = torch.full((lp.size(1),), lp.size(0), dtype=torch.long)
+            tot += self.ctc(lp, tgts, ilens, tlens).item() * imgs.size(0)
+            n += imgs.size(0)
+            for seq in logits.argmax(-1).cpu().tolist():
+                preds.append(self.vocab.decode_greedy(seq))
+            refs += texts
+        m = compute_metrics(preds, refs, self.vocab.unit)
+        m["loss"] = tot / max(1, n)
+        return m
+
+    def fit(self, train_loader, val_loader):
+        self.sched = self._make_sched(len(train_loader))
+        if self._pending_sched:
+            self.sched.load_state_dict(self._pending_sched)
+            for g, lr in zip(self.opt.param_groups, self.sched.get_last_lr()):
+                g["lr"] = lr                         # load_state_dict doesn't restore the optimizer's LR
+        log = open(os.path.join(self.dir, "log.jsonl"), "a", encoding="utf-8")
+        while self.epoch < self.cfg["train"]["epochs"]:
+            t0 = time.time()
+            tr = self.train_epoch(train_loader)
+            self.epoch += 1
+            val = self.evaluate(val_loader)
+            rec = {"epoch": self.epoch, "train_loss": tr, **{f"val_{k}": v for k, v in val.items()},
+                   "lr": self.opt.param_groups[0]["lr"], "sec": time.time() - t0}
+            print(json.dumps(rec))
+            log.write(json.dumps(rec) + "\n")
+            log.flush()
+            if val["cer"] < self.best_cer:           # validation-based selection
+                self.best_cer = val["cer"]
+                self.save("best.pt")
+            self.save("last.pt")
