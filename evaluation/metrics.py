@@ -21,9 +21,11 @@ def compute_metrics(preds, refs, unit="grapheme"):
     ce = cl = we = wl = exact = 0
     for p, r in zip(preds, refs):
         pu, ru = tokenize(p, unit), tokenize(r, unit)
-        ce += edit_distance(pu, ru); cl += max(1, len(ru))
+        ce += edit_distance(pu, ru)
+        cl += max(1, len(ru))
         pw, rw = p.split(), r.split()
-        we += edit_distance(pw, rw); wl += max(1, len(rw))
+        we += edit_distance(pw, rw)
+        wl += max(1, len(rw))
         exact += p == r
     n = max(1, len(refs))
     return {"cer": ce / cl, "wer": we / wl, "exact_acc": exact / n}

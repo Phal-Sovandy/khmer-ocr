@@ -40,7 +40,8 @@ def main():
     if os.path.exists(vp):
         vocab = Vocab.load(vp)
     else:
-        vocab = Vocab.build([t for _, t in tr], d["unit"]); vocab.save(vp)
+        vocab = Vocab.build([t for _, t in tr], d["unit"])
+        vocab.save(vp)
     print("vocab size (incl. blank):", len(vocab))
 
     device = get_device()

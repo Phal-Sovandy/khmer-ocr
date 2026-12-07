@@ -64,5 +64,7 @@ def evaluate_detector(detector, recs, iou_thr=0.5, cache=None):
             if cache is not None:
                 cache[r["rel"]] = dets
         m = match([d["box"] for d in dets], [d["score"] for d in dets], r["polygons"], r["ignore"], iou_thr)
-        tp += len(m["matches"]); fp += len(m["fp"]); fn += m["n_gt"] - len(m["matches"])
+        tp += len(m["matches"])
+        fp += len(m["fp"])
+        fn += m["n_gt"] - len(m["matches"])
     return {**prf(tp, fp, fn), "tp": tp, "fp": fp, "fn": fn, "iou_thr": iou_thr}

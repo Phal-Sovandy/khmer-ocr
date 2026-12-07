@@ -50,8 +50,10 @@ def main():
     epoch, best_f1 = 0, -1.0
     if args.resume:
         ck = torch.load(args.resume, map_location=device)
-        model.load_state_dict(ck["model"]); opt.load_state_dict(ck["opt"])
-        sched.load_state_dict(ck["sched"]); epoch, best_f1 = ck["epoch"], ck["best_f1"]
+        model.load_state_dict(ck["model"])
+        opt.load_state_dict(ck["opt"])
+        sched.load_state_dict(ck["sched"])
+        epoch, best_f1 = ck["epoch"], ck["best_f1"]
 
     def save(name):
         torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
@@ -59,7 +61,9 @@ def main():
 
     log = open(os.path.join(out, "log.jsonl"), "a", encoding="utf-8")
     while epoch < t["epochs"]:
-        model.train(); t0 = time.time(); tot, n = 0.0, 0
+        model.train()
+        t0 = time.time()
+        tot, n = 0.0, 0
         for b in loader:
             b = {k: v.to(device, non_blocking=True) for k, v in b.items()}
             with torch.autocast(device.type, enabled=use_amp):
@@ -69,8 +73,11 @@ def main():
             scaler.scale(loss).backward()
             scaler.unscale_(opt)
             torch.nn.utils.clip_grad_norm_(model.parameters(), t["grad_clip"])
-            scaler.step(opt); scaler.update(); sched.step()
-            tot += loss.item(); n += 1
+            scaler.step(opt)
+            scaler.update()
+            sched.step()
+            tot += loss.item()
+            n += 1
         epoch += 1
         rec = {"epoch": epoch, "train_loss": tot / max(1, n), "lr": opt.param_groups[0]["lr"],
                "sec": time.time() - t0}
@@ -79,8 +86,11 @@ def main():
             model.train()
             rec.update({f"val_{k}": v for k, v in m.items() if k in ("precision", "recall", "f1")})
             if m["f1"] > best_f1:
-                best_f1 = m["f1"]; save("best.pt")
-        print(json.dumps(rec)); log.write(json.dumps(rec) + "\n"); log.flush()
+                best_f1 = m["f1"]
+                save("best.pt")
+        print(json.dumps(rec))
+        log.write(json.dumps(rec) + "\n")
+        log.flush()
         save("last.pt")
 
 

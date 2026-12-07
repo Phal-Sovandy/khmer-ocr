@@ -25,7 +25,8 @@ from datasets import DatasetDict, Dataset, Image, concatenate_datasets, load_dat
 def load_pre(repo):
     """Load our preprocessing.py by path (it lives in khmer_data/), so nothing shadows Hugging Face's datasets."""
     spec = importlib.util.spec_from_file_location("khmer_pre", os.path.join(repo, "khmer_data", "preprocessing.py"))
-    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
     return m
 
 
@@ -71,27 +72,33 @@ def main():
 
     n = len(ds)
     ds = ds.filter(lambda b: [g > 0 for g in b["n_graphemes"]], batched=True)
-    report["dropped"]["empty_label"] = n - len(ds); n = len(ds)
+    report["dropped"]["empty_label"] = n - len(ds)
+    n = len(ds)
     ds = ds.filter(lambda b: [g <= cfg["max_graphemes"] for g in b["n_graphemes"]], batched=True)
-    report["dropped"]["label_too_long"] = n - len(ds); n = len(ds)
+    report["dropped"]["label_too_long"] = n - len(ds)
+    n = len(ds)
 
     seen, keep = set(), []
     for i, h in enumerate(ds["img_hash"]):
         if h not in seen:
-            seen.add(h); keep.append(i)
+            seen.add(h)
+            keep.append(i)
     ds = ds.select(keep)
-    report["dropped"]["duplicate_image"] = n - len(ds); n = len(ds)
+    report["dropped"]["duplicate_image"] = n - len(ds)
+    n = len(ds)
 
     if cfg.get("dedup_text"):
         seen, keep = set(), []
         for i, t in enumerate(ds["text"]):
             if t not in seen:
-                seen.add(t); keep.append(i)
+                seen.add(t)
+                keep.append(i)
         ds = ds.select(keep)
         report["dropped"]["duplicate_text"] = n - len(ds)
 
     ds = ds.cast_column("image", Image())                       # back to decodable images
-    out = cfg["out_dir"]; os.makedirs(out, exist_ok=True)
+    out = cfg["out_dir"]
+    os.makedirs(out, exist_ok=True)
     ds.save_to_disk(os.path.join(out, "all"))
 
     # split by hash of the TEXT: the same sentence can never land in two splits

@@ -18,7 +18,6 @@ train:
   weight_decay: 0.05
   warmup_epochs: 2
   grad_clip: 5.0
-  amp: true
   num_workers: 4
   deterministic: false
 out_dir: experiments

@@ -19,14 +19,17 @@ def reading_order(boxes, line_overlap=0.5):
             if r > best_r:
                 best, best_r = L, r
         if best is not None and best_r >= line_overlap:
-            best["m"].append(int(i)); best["y0"] = min(best["y0"], y0); best["y1"] = max(best["y1"], y1)
+            best["m"].append(int(i))
+            best["y0"] = min(best["y0"], y0)
+            best["y1"] = max(best["y1"], y1)
         else:
             lines.append({"y0": y0, "y1": y1, "m": [int(i)]})
     lines.sort(key=lambda L: (L["y0"] + L["y1"]) / 2)
     order, ids = [], []
     for li, L in enumerate(lines):
         for i in sorted(L["m"], key=lambda k: bb[k, 0]):
-            order.append(i); ids.append(li)
+            order.append(i)
+            ids.append(li)
     return order, ids
 
 
@@ -36,5 +39,6 @@ def join_text(texts, line_ids):
     for t, l in zip(texts, line_ids):
         if prev is not None:
             out.append("\n" if l != prev else " ")
-        out.append(t); prev = l
+        out.append(t)
+        prev = l
     return "".join(out)

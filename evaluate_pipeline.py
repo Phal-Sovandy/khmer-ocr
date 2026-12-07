@@ -48,9 +48,11 @@ def main():
         m = match([i["box"] for i in items], [i["det_score"] for i in items],
                   r["polygons"], r["ignore"], a.iou)
         for gi, pi in m["matches"].items():
-            pair_p.append(items[pi]["text"]); pair_r.append(r["texts"][gi])
+            pair_p.append(items[pi]["text"])
+            pair_r.append(r["texts"][gi])
             tp += normalize(items[pi]["text"]) == normalize(r["texts"][gi])
-        n_pred += len(items) - len(m["ignored"]); n_gt += m["n_gt"]
+        n_pred += len(items) - len(m["ignored"])
+        n_gt += m["n_gt"]
         keep = [i for i, ig in enumerate(r["ignore"]) if not ig]
         order, ids = reading_order([r["polygons"][i] for i in keep])
         page_r.append(join_text([r["texts"][keep[k]] for k in order], ids))

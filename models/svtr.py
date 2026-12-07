@@ -1,5 +1,6 @@
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 from dataclasses import dataclass
 
 
@@ -91,11 +92,10 @@ class Mixer(nn.Module):
     def forward(self, x):
         B, N, C = x.shape
         q, k, v = self.qkv(x).reshape(B, N, 3, self.h, C // self.h).permute(2, 0, 3, 1, 4)
-        a = (q @ k.transpose(-2, -1)) * self.scale
-        if self.mask is not None:
-            a = a + self.mask
-        a = self.attn_drop(a.softmax(-1))
-        x = (a @ v).transpose(1, 2).reshape(B, N, C)
+        # fused kernel: same softmax(qk^T * scale + mask) v, but never stores the full NxN scores
+        x = F.scaled_dot_product_attention(q, k, v, attn_mask=self.mask, scale=self.scale,
+                                           dropout_p=self.attn_drop.p if self.training else 0.0)
+        x = x.transpose(1, 2).reshape(B, N, C)
         return self.proj_drop(self.proj(x))
 
 

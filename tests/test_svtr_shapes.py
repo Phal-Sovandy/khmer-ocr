@@ -22,4 +22,6 @@ def test_khmer_width():
 
 
 if __name__ == "__main__":
-    test_original_shapes(); test_khmer_width(); print("ok")
+    test_original_shapes()
+    test_khmer_width()
+    print("ok")
