@@ -1,0 +1,11 @@
+out_dir: data_built/khmer_hw_ocr_v1.0_gold
+max_graphemes: 120
+dedup_text: false
+split_mode: keep            # use the release's writer-disjoint train/val/test
+extra_cols: [writer_id, page_id, script, legibility]
+
+sources:
+  - name: cv_course_v1_gold
+    data_dir: data/khmer_hw_ocr_v1.0_gold
+    image_col: image
+    text_col: text
