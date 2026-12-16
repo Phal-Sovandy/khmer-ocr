@@ -35,7 +35,8 @@ def main():
     print("vocab size (incl. blank):", len(vocab))
 
     def loader(name, shuffle):
-        ds = HFRecognitionDataset(splits[name], vocab, d["img_h"], d["img_w"])
+        ds = HFRecognitionDataset(splits[name], vocab, d["img_h"], d["img_w"],
+                                  augment=shuffle and d.get("augment", False))   # train only
         return DataLoader(ds, t["batch_size"], shuffle=shuffle, collate_fn=collate,
                           num_workers=t["num_workers"], pin_memory=device.type == "cuda", drop_last=shuffle)
 

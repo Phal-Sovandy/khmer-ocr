@@ -1,16 +1,17 @@
-name: A1_svtr_tiny_scratch
+name: A1_svtr_tiny_aug
 seed: 42
 data:
   hf_path: data_built/khmer_lines_v1/splits
   unit: grapheme
   img_h: 48
   img_w: 800
+  augment: true             # training split only (khmer_data/augmentation.py)
   # limit: null            # set to 200 for the smoke test
 model:
   variant: tiny
   drop_path_rate: 0.1
 train:
-  epochs: 100
+  epochs: 200
   batch_size: 64
   lr: 0.0005
   weight_decay: 0.05

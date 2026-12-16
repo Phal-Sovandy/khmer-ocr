@@ -14,7 +14,8 @@ from training.trainer import Trainer, get_device, set_seed
 
 def make_loader(rows, cfg, vocab, shuffle):
     d = cfg["data"]
-    ds = RecognitionDataset(rows, d["root"], vocab, d["img_h"], d["img_w"], max_len=d["img_w"] // 4)
+    ds = RecognitionDataset(rows, d["root"], vocab, d["img_h"], d["img_w"], max_len=d["img_w"] // 4,
+                            augment=shuffle and d.get("augment", False))   # train only
     print(f"{len(ds)} samples, {ds.skipped} skipped (empty / longer than T)")
     return DataLoader(ds, cfg["train"]["batch_size"], shuffle=shuffle, collate_fn=collate,
                       num_workers=cfg["train"]["num_workers"], pin_memory=torch.cuda.is_available(), drop_last=shuffle)
