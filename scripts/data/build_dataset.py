@@ -51,9 +51,9 @@ def sha(b):
 
 def main():
     ap = argparse.ArgumentParser()
-    here = os.path.dirname(os.path.abspath(__file__))
-    ap.add_argument("--config", default=os.path.join(here, "data_v1.yaml"))
-    ap.add_argument("--repo", default=os.path.dirname(here), help="path to the khmer-ocr repo")
+    repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    ap.add_argument("--config", default=os.path.join(repo, "configs", "data", "data_v1.yaml"))
+    ap.add_argument("--repo", default=repo, help="path to the khmer-ocr repo")
     a = ap.parse_args()
     cfg = yaml.safe_load(open(a.config))
     pre = load_pre(a.repo)

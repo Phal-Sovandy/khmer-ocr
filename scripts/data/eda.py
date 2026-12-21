@@ -1,9 +1,10 @@
 """EDA for the built HF line dataset: image sizes, aspect ratios, label lengths, vocab coverage,
 and a table of candidate img_w values so the config can be picked from data instead of guessed.
 
-    python data_prep/eda.py --config configs/baseline_svtr_hf.yaml [--plots experiments/eda]
+    python scripts/data/eda.py --config configs/A1/train.yaml [--plots experiments/eda]
 """
-import argparse, io, os, sys
+import argparse
+import io, os, sys
 from collections import Counter
 
 import numpy as np
@@ -11,7 +12,8 @@ import yaml
 from datasets import Image as HFImage, load_from_disk
 from PIL import Image
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # repo root
+sys.path.insert(0, ROOT)
 from khmer_data.preprocessing import tokenize
 
 PCTS = [50, 90, 95, 99, 99.9, 100]
@@ -173,7 +175,7 @@ def plots(s, img_h, img_w, out):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--config", default="configs/baseline_svtr_hf.yaml")
+    ap.add_argument("--config", default="configs/A1/train.yaml")
     ap.add_argument("--hf_path", default=None, help="override data.hf_path from the config")
     ap.add_argument("--plots", default=None, help="directory to save histograms (needs matplotlib)")
     ap.add_argument("--limit", type=int, default=None, help="only look at the first N rows per split")
@@ -181,7 +183,11 @@ def main():
 
     d = yaml.safe_load(open(a.config))["data"]
     img_h, img_w, unit = d["img_h"], d["img_w"], d["unit"]
-    dd = load_from_disk(a.hf_path or d["hf_path"])
+    if a.hf_path:
+        dd = load_from_disk(a.hf_path)
+    else:                                   # the recognition data recipe (all sources, combined at load time)
+        from khmer_data.line_sources import load_lines
+        dd = load_lines(d)
 
     splits = {}
     for name in dd:

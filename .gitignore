@@ -1,6 +1,9 @@
-# generated data and runs
+# data: data/raw (some datasets are course-only: never commit or upload) and data/built
 data/
-data_built/
+khmer_hw_ocr_*/
+
+# generated runs and reports
+reports/
 experiments/
 checkpoints/
 logs/

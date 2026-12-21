@@ -5,6 +5,10 @@ import argparse
 import json
 import os
 
+import sys
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # repo root
+sys.path.insert(0, ROOT)
+
 from khmer_data.preprocessing import normalize
 from detection.dataset import load_rgb, read_annotations
 from detection.detector import DBDetector

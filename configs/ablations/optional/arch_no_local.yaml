@@ -1,0 +1,35 @@
+# Arch ablation: no local mixing (local blocks = norm + MLP only)
+name: arch_no_local
+seed: 42
+data:
+  lines: configs/data/lines_v2.yaml   # all line sources, combined at load time
+  unit: grapheme
+  img_h: 48
+  img_w: 800
+  augment: true             # training split only (khmer_data/augmentation.py)
+  # limit: null            # set to 200 for the smoke test
+model:
+  arch: wavenet_svtr
+  variant: tiny
+  drop_path_rate: 0.1
+  wavenet:
+    local: none         # gated | plain | grouped | attn | none
+    global: dilated     # dilated | attn | none
+    dilations: [1, 2, 4, 8]
+    global_dims: 1d     # 1d (dilate along width) | 2d
+    gated: true         # gated tanh*sigmoid vs GELU in the dilated global stack
+    groups: dw          # dw (depthwise) or an int for grouped conv
+    kernel: 3
+train:
+  epochs: 200
+  batch_size: 64
+  lr: 0.0005
+  weight_decay: 0.05
+  warmup_epochs: 2
+  restart_epochs: 14       # first cosine cycle length; cycles 14, 28, 56, 112: restarts at epochs 16, 44, 100; the 4th cycle is cut at epoch 200
+  restart_mult: 2          # each cycle is this many times longer than the previous
+  min_lr: 0.000001
+  grad_clip: 5.0
+  num_workers: 4
+  deterministic: false
+out_dir: experiments/ablations/arch   # run dir = experiments/ablations/arch/<name>

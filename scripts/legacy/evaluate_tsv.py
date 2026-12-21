@@ -6,8 +6,12 @@ import time
 import torch
 import yaml
 
+import sys
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # repo root
+sys.path.insert(0, ROOT)
+
 from khmer_data.preprocessing import Vocab, read_list
-from train import build_model, make_loader
+from train_tsv import build_model, make_loader   # same folder
 from training.trainer import Trainer, get_device
 
 

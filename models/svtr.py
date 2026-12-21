@@ -139,6 +139,7 @@ class SVTRBackbone(nn.Module):
         assert sum(cfg.depth) == len(cfg.mixer)
         self.patch_embed = PatchEmbed(cfg.in_chans, cfg.embed_dim[0])
         H, W = cfg.img_size[0] // 4, cfg.img_size[1] // 4
+        self.pos_hw = (H, W)                  # token grid of pos_embed (used for weight transfer)
         self.pos_embed = nn.Parameter(torch.zeros(1, H * W, cfg.embed_dim[0]))
         nn.init.trunc_normal_(self.pos_embed, std=0.02)
         self.pos_drop = nn.Dropout(cfg.drop_rate)

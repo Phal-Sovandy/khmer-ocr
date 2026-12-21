@@ -1,0 +1,44 @@
+# Pretraining ablation (line level, same_id: positive). Base: configs/C1/pretrain.yaml, one change only.
+# Fine-tune: python scripts/train.py --config configs/ablations/finetune.yaml --name ft_line_sameid_positive --init-from experiments/ablations/pretrain/line_sameid_positive/encoder.pt
+name: line_sameid_positive
+seed: 42
+data:
+  lines: configs/data/lines_v2.yaml   # same data as fine-tuning; TRAIN split only
+  sources:                  # optional extra data; val/test splits are refused by the loader
+    # - {hf_path: data/built/synth_lines_v1}   # synthetic lines
+  img_h: 48
+  img_w: 800
+  augment: true             # ContrastiveAugment.line()
+  aug_strength: 1.0
+  dataset_kwargs:
+    cross_sample: 0.0
+  # limit: null
+model:
+  arch: svtr
+  variant: tiny
+  drop_path_rate: 0.1
+pretrain:
+  init_from: null
+  temperature: 0.1
+  same_id: positive
+  proj_dim: 128
+  proj_hidden: 512
+  pool: mean
+  tensor_aug: null
+train:
+  epochs: 200
+  batch_size: 64            # pairs per batch (128 lines per forward)
+  lr: 0.0005
+  weight_decay: 0.05
+  warmup_epochs: 5
+  min_lr: 0.000001
+  grad_clip: 5.0
+  num_workers: 4
+  amp: true
+  deterministic: false
+  max_steps_per_epoch: null
+monitor:
+  n: 256
+  every: 5
+  batch_size: 64
+out_dir: experiments/ablations/pretrain

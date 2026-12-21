@@ -5,6 +5,10 @@ import os
 import cv2
 import numpy as np
 
+import sys
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # repo root
+sys.path.insert(0, ROOT)
+
 from detection.dataset import load_rgb
 from detection.detector import DBDetector
 from pipeline.ocr_pipeline import OCRPipeline

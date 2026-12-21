@@ -5,6 +5,11 @@ import time
 
 import torch
 
+import os
+import sys
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # repo root
+sys.path.insert(0, ROOT)
+
 from detection.dataset import read_annotations
 from detection.detector import DBDetector
 from detection.metrics import evaluate_detector

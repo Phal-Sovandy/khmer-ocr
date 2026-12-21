@@ -1,8 +1,12 @@
-import argparse, os, shutil
+import argparse, json, os, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # repo root
+sys.path.insert(0, ROOT)
+
 import torch, yaml
-from datasets import load_from_disk
 from torch.utils.data import DataLoader
 
+from khmer_data.line_sources import load_lines
 from khmer_data.preprocessing import Vocab
 from khmer_data.recognition_dataset import HFRecognitionDataset, collate
 from models.factory import build_model
@@ -13,16 +17,29 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
     ap.add_argument("--resume", default=None)
+    ap.add_argument("--seed", type=int, default=None, help="override cfg seed; run name gets _s<seed>")
+    ap.add_argument("--name", default=None, help="override cfg name")
+    ap.add_argument("--init-from", default=None, help="pretrained encoder checkpoint (B/C fine-tuning)")
     a = ap.parse_args()
     cfg = yaml.safe_load(open(a.config))
+    if a.name:
+        cfg["name"] = a.name
+    if a.seed is not None:
+        cfg["seed"] = a.seed
+        cfg["name"] = f"{cfg['name']}_s{a.seed}"
+    if a.init_from:
+        cfg["model"]["init_from"] = a.init_from
     set_seed(cfg["seed"], cfg["train"]["deterministic"])
     d, t = cfg["data"], cfg["train"]
 
     out = os.path.join(cfg["out_dir"], cfg["name"])
     os.makedirs(out, exist_ok=True)
-    shutil.copy(a.config, os.path.join(out, "config.yaml"))
+    with open(os.path.join(out, "config.yaml"), "w", encoding="utf-8") as f:
+        yaml.safe_dump(cfg, f, sort_keys=False, allow_unicode=True)   # the config actually used
 
-    splits = load_from_disk(d["hf_path"])
+    splits, data_report = load_lines(d, return_report=True)   # sources combined at load time
+    with open(os.path.join(out, "data_report.json"), "w", encoding="utf-8") as f:
+        json.dump(data_report, f, ensure_ascii=False, indent=1)
     if d.get("limit"):                                    # smoke test on a small subset
         splits = {k: v.select(range(min(len(v), d["limit"]))) for k, v in splits.items()}
 
