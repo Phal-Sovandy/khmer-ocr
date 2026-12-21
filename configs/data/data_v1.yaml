@@ -1,6 +1,6 @@
 
 out_dir: data/built/khmer_lines_v1
-max_graphemes: 100          # CTC limit: img_w 400 / 4 = 100 steps
+max_graphemes: 100          # v1 build only (written for the old img_w 400 / 4 = 100 steps)
 split: {val: 0.05, test: 0.05}
 dedup_text: false           # true = keep only one image per distinct text
 sources:
