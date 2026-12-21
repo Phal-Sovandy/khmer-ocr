@@ -1,4 +1,4 @@
-# vat: TrOCR fine-tuning
+# Vann Vat: TrOCR fine-tuning
 
 Fine-tunes `microsoft/trocr-base-handwritten` on the project's `khmer_lines_v1` splits.
 It is a reference model, separate from experiments A/B/C.
