@@ -1,3 +1,4 @@
+import contextlib
 import json
 import os
 import random
@@ -37,6 +38,7 @@ class Trainer:
         t = cfg["train"]
         self.opt = torch.optim.AdamW(model.parameters(), lr=t["lr"], weight_decay=t["weight_decay"])
         self.ctc = nn.CTCLoss(blank=0, zero_infinity=True)
+        self.seq2seq = getattr(model, "seq2seq", False)   # e.g. TrOCR: own loss + decoding instead of CTC
         self.epoch, self.best_cer = 0, float("inf")
         self.sched, self._pending_sched = None, None
         # mixed precision (CUDA only): the model runs in bf16 (fp16 + loss scaling if bf16 is unsupported),
@@ -62,10 +64,12 @@ class Trainer:
         warmup = torch.optim.lr_scheduler.LinearLR(self.opt, start_factor=1e-3, total_iters=warm)
         return torch.optim.lr_scheduler.SequentialLR(self.opt, [warmup, cos], milestones=[warm])
 
+    def _amp(self):
+        return (contextlib.nullcontext() if self.amp_dtype is None
+                else torch.autocast("cuda", dtype=self.amp_dtype))
+
     def _forward(self, imgs):
-        if self.amp_dtype is None:
-            return self.model(imgs)
-        with torch.autocast("cuda", dtype=self.amp_dtype):
+        with self._amp():
             return self.model(imgs)
 
     def save(self, name):
@@ -84,7 +88,10 @@ class Trainer:
             self.scaler.load_state_dict(ck["scaler"])
         self._pending_sched = ck.get("sched")        # loaded in fit(), once steps per epoch is known
 
-    def _loss(self, imgs, tgts, tlens):
+    def _loss(self, imgs, tgts, tlens, texts):
+        if self.seq2seq:
+            with self._amp():
+                return self.model.loss(imgs, texts).float()
         logits = self._forward(imgs)
         lp = logits.float().log_softmax(-1).transpose(0, 1)     # (T,B,V), CTC in float32
         ilens = torch.full((lp.size(1),), lp.size(0), dtype=torch.long)
@@ -93,9 +100,9 @@ class Trainer:
     def train_epoch(self, loader):
         self.model.train()
         tot, n = 0.0, 0
-        for imgs, tgts, tlens, _ in loader:
+        for imgs, tgts, tlens, texts in loader:
             imgs = imgs.to(self.device, non_blocking=True)
-            loss = self._loss(imgs, tgts, tlens)
+            loss = self._loss(imgs, tgts, tlens, texts)
             self.opt.zero_grad(set_to_none=True)
             if self.scaler is not None:
                 self.scaler.scale(loss).backward()
@@ -118,13 +125,18 @@ class Trainer:
         preds, refs, tot, n = [], [], 0.0, 0
         for imgs, tgts, tlens, texts in loader:
             imgs = imgs.to(self.device)
-            logits = self._forward(imgs).float()
-            lp = logits.log_softmax(-1).transpose(0, 1)
-            ilens = torch.full((lp.size(1),), lp.size(0), dtype=torch.long)
-            tot += self.ctc(lp, tgts, ilens, tlens).item() * imgs.size(0)
+            if self.seq2seq:
+                with self._amp():
+                    tot += self.model.loss(imgs, texts).item() * imgs.size(0)
+                    preds += self.model.decode(imgs)
+            else:
+                logits = self._forward(imgs).float()
+                lp = logits.log_softmax(-1).transpose(0, 1)
+                ilens = torch.full((lp.size(1),), lp.size(0), dtype=torch.long)
+                tot += self.ctc(lp, tgts, ilens, tlens).item() * imgs.size(0)
+                for seq in logits.argmax(-1).cpu().tolist():
+                    preds.append(self.vocab.decode_greedy(seq))
             n += imgs.size(0)
-            for seq in logits.argmax(-1).cpu().tolist():
-                preds.append(self.vocab.decode_greedy(seq))
             refs += texts
         m = compute_metrics(preds, refs, self.vocab.unit)
         m["loss"] = tot / max(1, n)

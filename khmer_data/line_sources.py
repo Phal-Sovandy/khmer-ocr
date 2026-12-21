@@ -15,7 +15,8 @@ Source types in the recipe:
 Every source keeps its own split (predefined splits are respected, e.g. the gold set's writer-disjoint split).
 Then, across sources:
     - text is normalized (same normalize() as labels and metrics), empty labels and labels longer than
-      max_graphemes (default img_w // 4 = CTC time steps) are dropped, missing image files are dropped;
+      max_graphemes or data.max_label_len (default img_w // 4 = CTC time steps) are dropped,
+      missing image files are dropped;
     - leakage: a val/test text that also appears in train (of ANY source) is removed from train, and a test
       text that appears in val is removed from val. Test is never changed.
 Result: DatasetDict train/val/test with columns image, text, source. The report (counts, drops, per-split
@@ -170,7 +171,9 @@ def load_lines(d, return_report=False, verbose=True):
         return (dd, rep) if return_report else dd
 
     rec = load_recipe(d)
-    max_len = min(rec.get("max_graphemes") or 10 ** 9, d["img_w"] // 4)
+    # length cap: CTC needs label <= time steps (img_w // 4). A model without that limit (TrOCR) sets
+    # data.max_label_len to the CTC configs' value, so it trains and is tested on exactly the same lines.
+    max_len = min(rec.get("max_graphemes") or 10 ** 9, d.get("max_label_len") or d["img_w"] // 4)
     drops = Counter()
     per_source = {}
     parts = {k: [] for k in SPLITS}
