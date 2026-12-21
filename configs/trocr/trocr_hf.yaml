@@ -1,0 +1,25 @@
+# R1: pretrained TrOCR fine-tuned on khmer_lines_v1 (reference model, not part of A/B/C)
+experiment: R1_trocr_base_ft
+output_dir: experiments
+seed: 42
+
+model:
+  name: microsoft/trocr-base-handwritten
+
+data:
+  splits: data/built/khmer_lines_v1/splits
+  limit: null              # smoke test: 200
+  max_target_length: 384   # in decoder TOKENS, not graphemes
+
+train:
+  epochs: 20
+  batch_size: 8
+  eval_batch_size: 8
+  grad_accum: 4            # effective batch 32
+  lr: 5.0e-5
+  weight_decay: 0.01
+  warmup_ratio: 0.05
+  num_workers: 4
+  num_beams: 1
+  gradient_checkpointing: false   # true if GPU runs out of memory
+  early_stopping_patience: 5
