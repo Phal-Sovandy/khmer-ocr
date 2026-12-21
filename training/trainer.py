@@ -36,7 +36,12 @@ class Trainer:
         self.model, self.vocab, self.cfg, self.dir = model.to(device), vocab, cfg, out_dir
         self.device = device
         t = cfg["train"]
-        self.opt = torch.optim.AdamW(model.parameters(), lr=t["lr"], weight_decay=t["weight_decay"])
+        params = model.parameters()
+        if cfg.get("model", {}).get("backbone_lr"):                # pretrained backbone: own LR
+            if not hasattr(model, "param_groups"):
+                raise ValueError(f"model.backbone_lr is set but {type(model).__name__} has no param_groups()")
+            params = model.param_groups(t["lr"], cfg["model"]["backbone_lr"])   # group 0 = head (logged LR)
+        self.opt = torch.optim.AdamW(params, lr=t["lr"], weight_decay=t["weight_decay"])
         self.ctc = nn.CTCLoss(blank=0, zero_infinity=True)
         self.seq2seq = getattr(model, "seq2seq", False)   # e.g. TrOCR: own loss + decoding instead of CTC
         self.epoch, self.best_cer = 0, float("inf")
