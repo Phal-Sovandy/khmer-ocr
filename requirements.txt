@@ -7,3 +7,4 @@ opencv-python
 pyclipper
 shapely
 datasets
+transformers>=4.46        # TrOCR only (models/trocr.py)
