@@ -15,7 +15,3 @@ __pycache__/
 # OS / editor
 .DS_Store
 .ipynb_checkpoints/
-
-# local editor / notes
-/.vscode
-Note.md
