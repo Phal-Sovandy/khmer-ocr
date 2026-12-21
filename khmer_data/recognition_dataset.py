@@ -4,6 +4,8 @@ from PIL import Image
 from torch.utils.data import Dataset
 import numpy as np
 
+from khmer_data.augmentation import LineAugment
+
 
 def image_to_tensor(img, h, w):
     """PIL RGB -> (3,h,w) tensor. Resize to height h keeping aspect ratio, right-pad to w.
@@ -19,8 +21,9 @@ def image_to_tensor(img, h, w):
 
 class RecognitionDataset(Dataset):
     """Samples whose label is longer than max_len (= CTC time steps) are dropped and counted."""
-    def __init__(self, rows, root, vocab, img_h=32, img_w=400, max_len=None):
+    def __init__(self, rows, root, vocab, img_h=32, img_w=400, max_len=None, augment=False):
         self.root, self.vocab, self.h, self.w = root, vocab, img_h, img_w
+        self.aug = LineAugment() if augment else None
         self.items, self.skipped = [], 0
         for path, text in rows:
             ids = vocab.encode(text)
@@ -34,6 +37,8 @@ class RecognitionDataset(Dataset):
 
     def _load(self, path):
         img = Image.open(os.path.join(self.root, path)).convert("RGB")
+        if self.aug:
+            img = self.aug(img)
         return image_to_tensor(img, self.h, self.w)
 
     def __getitem__(self, i):
@@ -48,9 +53,10 @@ def collate(batch):
 
 class HFRecognitionDataset(Dataset):
     """Reads a Hugging Face dataset with columns image (PIL) and text (already normalized)."""
-    def __init__(self, hf_ds, vocab, img_h=32, img_w=400):
+    def __init__(self, hf_ds, vocab, img_h=32, img_w=400, augment=False):
         self.ds = hf_ds.select_columns(["image", "text"])
         self.vocab, self.h, self.w = vocab, img_h, img_w
+        self.aug = LineAugment() if augment else None
 
     def __len__(self):
         return len(self.ds)
@@ -58,5 +64,8 @@ class HFRecognitionDataset(Dataset):
     def __getitem__(self, i):
         row = self.ds[i]
         ids = self.vocab.encode(row["text"])
-        return (image_to_tensor(row["image"].convert("RGB"), self.h, self.w),
+        img = row["image"].convert("RGB")
+        if self.aug:                                       # training split only
+            img = self.aug(img)
+        return (image_to_tensor(img, self.h, self.w),
                 torch.tensor(ids, dtype=torch.long), row["text"])

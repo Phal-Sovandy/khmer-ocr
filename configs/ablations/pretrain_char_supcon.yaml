@@ -1,0 +1,44 @@
+# Pretraining ablation (same-id = extra positives (SupCon) instead of masked). Base: configs/B1/pretrain.yaml, one change only.
+# Fine-tune: python scripts/train.py --config configs/ablations/finetune.yaml --name ft_char_supcon --init-from experiments/ablations/pretrain/char_supcon/encoder.pt
+name: char_supcon
+seed: 42
+data:
+  hf_path: data/built/synth_graphemes_v1
+  split: train              # only used if the dataset is a DatasetDict
+  img_h: 48
+  img_w: 96
+  augment: true             # ContrastiveAugment.char()
+  aug_strength: 1.0
+  balance_power: 0.5        # partly rebalance rare graphemes (null = plain shuffle)
+  dataset_kwargs:
+    cross_sample: 0.5       # view2 from another rendering (font) of the same grapheme
+  # limit: null
+model:
+  arch: svtr
+  variant: tiny
+  drop_path_rate: 0.1
+pretrain:
+  init_from: null
+  temperature: 0.1
+  same_id: positive
+  proj_dim: 128
+  proj_hidden: 512
+  pool: mean                # mean | meanmax
+  tensor_aug: null          # e.g. {erase_p: 0.5, erase_scale: [0.02, 0.1]} for strong aug
+train:
+  epochs: 50
+  batch_size: 256           # pairs per batch (512 images per forward)
+  lr: 0.001
+  weight_decay: 0.05
+  warmup_epochs: 2
+  min_lr: 0.000001
+  grad_clip: 5.0
+  num_workers: 4
+  amp: true                 # CUDA only; bf16 if supported else fp16 + GradScaler
+  deterministic: false
+  max_steps_per_epoch: null
+monitor:                    # diagnostic retrieval on a fixed TRAIN subset (no val/test)
+  n: 1024
+  every: 1
+  batch_size: 256
+out_dir: experiments/ablations/pretrain

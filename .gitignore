@@ -1,10 +1,12 @@
-# generated data and runs
-data
-data_built/
+# data: data/raw (some datasets are course-only: never commit or upload) and data/built
+data/
+khmer_hw_ocr_*/
+
+# generated runs and reports
+reports/
 experiments/
 checkpoints/
 logs/
-/.vscode
 
 # Python
 __pycache__/
@@ -13,5 +15,3 @@ __pycache__/
 # OS / editor
 .DS_Store
 .ipynb_checkpoints/
-
-Note.md
