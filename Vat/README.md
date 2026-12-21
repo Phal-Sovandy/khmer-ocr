@@ -1,9 +1,7 @@
-# vat: TrOCR fine-tuning (sub-project R1)
+# vat: TrOCR fine-tuning
 
 Fine-tunes `microsoft/trocr-base-handwritten` on the project's `khmer_lines_v1` splits.
 It is a reference model, separate from experiments A/B/C.
-
-**Rule:** don't change existing files outside `vat/`. Import from them. New code goes in `vat/` where possible.
 
 ## Run (from the project root)
 
@@ -31,19 +29,6 @@ It is a reference model, separate from experiments A/B/C.
 
 Outputs are in `experiments/R1_trocr_base_ft/`: `best/` (model), `eval_val.json`, `eval_test.json`.
 Use a GPU for full training. If it runs out of memory, set `gradient_checkpointing: true` or lower `batch_size`.
-
-## Compared with the whole project (reviewed 21 December 2026, by reading the code)
-
-| Part | Main project | vat |
-| --- | --- | --- |
-| Dataset | built by `data_prep/` | reuses it |
-| Config | `configs/` | `configs/trocr_hf.yaml` exists |
-| Training | A1 trainer | written |
-| Val / test evaluation | A1 test script still planned | written |
-| Metrics | `evaluation/metrics.py` | own copy, groups characters differently |
-| Read one image | `pipeline/recognizer.py` (SVTR only) | missing |
-| Full-page OCR | `run_ocr.py`, `evaluate_pipeline.py` | missing |
-| Tests | `tests/` | missing |
 
 ## To do, in order
 
