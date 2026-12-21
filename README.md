@@ -128,6 +128,22 @@ Notes:
     python train.py --config configs/baseline_svtr.yaml
     python evaluate.py --config configs/baseline_svtr.yaml
 
+### Course gold dataset
+
+The class dataset can be trained directly from its `metadata.csv` files; the images and labels stay in the local dataset folder and are not copied into this repository. From the repository root, run:
+
+    python train.py --config configs/course_gold_crnn.yaml --data-root "C:\path\to\khmer_hw_ocr_v1.0_gold"
+
+This starter uses a CNN + bidirectional LSTM with CTC, separate from the repository's SVTR experiments. The configured train and validation splits are used during training, and the checkpoint with the lowest validation CER is saved as `best.pt`. After choosing the model, evaluate the test split once:
+
+    python evaluate.py --config configs/course_gold_crnn.yaml --data-root "C:\path\to\khmer_hw_ocr_v1.0_gold"
+
+See [CURRENT_MODEL.md](CURRENT_MODEL.md) for the architecture, training settings, outputs, and commands for this model.
+
+The class split is by writer, so repeated text labels across splits are allowed; image paths are still checked between train and validation. Training does not read the test manifest. Keep the provided test split out of training and model selection.
+
+Final evaluation writes `test_results.json` (overall and per-script CER/WER) and `test_predictions.csv` (`line_id`, `predicted_text`) into the experiment folder.
+
 ## Model: SVTR-T deviations from the paper
 
 - D1: input width configurable (default 400 → T = 100) instead of 100.

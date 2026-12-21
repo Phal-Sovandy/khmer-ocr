@@ -6,6 +6,7 @@ checkpoints/
 logs/
 
 # Python
+.venv/
 __pycache__/
 *.pyc
 
