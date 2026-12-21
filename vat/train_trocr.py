@@ -12,7 +12,7 @@ from transformers import (EarlyStoppingCallback, Seq2SeqTrainer,
                           Seq2SeqTrainingArguments, TrainerCallback, set_seed)
 from transformers.trainer_utils import get_last_checkpoint
 
-from trocr_common import (LineDataset, collate, load_config, load_model, load_split,
+from vat.trocr_common import (LineDataset, collate, load_config, load_model, load_split,
                           score, set_generation, token_lengths)
 
 
