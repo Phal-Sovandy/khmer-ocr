@@ -39,6 +39,14 @@ class Trainer:
         self.ctc = nn.CTCLoss(blank=0, zero_infinity=True)
         self.epoch, self.best_cer = 0, float("inf")
         self.sched, self._pending_sched = None, None
+        # mixed precision (CUDA only): the model runs in bf16 (fp16 + loss scaling if bf16 is unsupported),
+        # the CTC loss always in float32. train.amp: false turns it off.
+        self.amp_dtype, self.scaler = None, None
+        if device.type == "cuda" and t.get("amp", True):
+            bf16 = t.get("amp_dtype", "auto") == "bf16" or (
+                t.get("amp_dtype", "auto") == "auto" and torch.cuda.is_bf16_supported())
+            self.amp_dtype = torch.bfloat16 if bf16 else torch.float16
+            self.scaler = None if bf16 else torch.amp.GradScaler("cuda")
         os.makedirs(out_dir, exist_ok=True)
 
     def _make_sched(self, steps_per_epoch):
@@ -54,10 +62,17 @@ class Trainer:
         warmup = torch.optim.lr_scheduler.LinearLR(self.opt, start_factor=1e-3, total_iters=warm)
         return torch.optim.lr_scheduler.SequentialLR(self.opt, [warmup, cos], milestones=[warm])
 
+    def _forward(self, imgs):
+        if self.amp_dtype is None:
+            return self.model(imgs)
+        with torch.autocast("cuda", dtype=self.amp_dtype):
+            return self.model(imgs)
+
     def save(self, name):
         torch.save({"model": self.model.state_dict(), "opt": self.opt.state_dict(),
                     "sched": self.sched.state_dict(), "epoch": self.epoch,
-                    "best_cer": self.best_cer, "cfg": self.cfg},
+                    "best_cer": self.best_cer, "cfg": self.cfg,
+                    "scaler": self.scaler.state_dict() if self.scaler else None},
                    os.path.join(self.dir, name))
 
     def resume(self, path):
@@ -65,11 +80,13 @@ class Trainer:
         self.model.load_state_dict(ck["model"])
         self.opt.load_state_dict(ck["opt"])
         self.epoch, self.best_cer = ck["epoch"], ck["best_cer"]
+        if self.scaler is not None and ck.get("scaler"):
+            self.scaler.load_state_dict(ck["scaler"])
         self._pending_sched = ck.get("sched")        # loaded in fit(), once steps per epoch is known
 
     def _loss(self, imgs, tgts, tlens):
-        logits = self.model(imgs)
-        lp = logits.log_softmax(-1).transpose(0, 1)     # (T,B,V)
+        logits = self._forward(imgs)
+        lp = logits.float().log_softmax(-1).transpose(0, 1)     # (T,B,V), CTC in float32
         ilens = torch.full((lp.size(1),), lp.size(0), dtype=torch.long)
         return self.ctc(lp, tgts, ilens, tlens)
 
@@ -80,9 +97,16 @@ class Trainer:
             imgs = imgs.to(self.device, non_blocking=True)
             loss = self._loss(imgs, tgts, tlens)
             self.opt.zero_grad(set_to_none=True)
-            loss.backward()
-            nn.utils.clip_grad_norm_(self.model.parameters(), self.cfg["train"]["grad_clip"])
-            self.opt.step()
+            if self.scaler is not None:
+                self.scaler.scale(loss).backward()
+                self.scaler.unscale_(self.opt)
+                nn.utils.clip_grad_norm_(self.model.parameters(), self.cfg["train"]["grad_clip"])
+                self.scaler.step(self.opt)
+                self.scaler.update()
+            else:
+                loss.backward()
+                nn.utils.clip_grad_norm_(self.model.parameters(), self.cfg["train"]["grad_clip"])
+                self.opt.step()
             self.sched.step()
             tot += loss.item() * imgs.size(0)
             n += imgs.size(0)
@@ -94,7 +118,7 @@ class Trainer:
         preds, refs, tot, n = [], [], 0.0, 0
         for imgs, tgts, tlens, texts in loader:
             imgs = imgs.to(self.device)
-            logits = self.model(imgs)
+            logits = self._forward(imgs).float()
             lp = logits.log_softmax(-1).transpose(0, 1)
             ilens = torch.full((lp.size(1),), lp.size(0), dtype=torch.long)
             tot += self.ctc(lp, tgts, ilens, tlens).item() * imgs.size(0)

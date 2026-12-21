@@ -25,7 +25,7 @@ class TextlineContrastiveDataset(Dataset):
     cross_sample: probability that view2 is a different image with the same text (e.g. synthetic
              rendering vs. real handwriting); 0 = two views of the same image."""
 
-    def __init__(self, sources, img_h=48, img_w=800, augment=True, cross_sample=0.0):
+    def __init__(self, sources, img_h=48, img_w=1100, augment=True, cross_sample=0.0):
         self.h, self.w = img_h, img_w
         if augment is True:
             self.aug = ContrastiveAugment.line()

@@ -5,7 +5,7 @@ data:
   lines: configs/data/lines_v2.yaml   # all line sources, combined at load time
   unit: grapheme
   img_h: 48
-  img_w: 800
+  img_w: 1100
   augment: true             # training split only (khmer_data/augmentation.py)
   # limit: null            # set to 200 for the smoke test
 model:
@@ -30,6 +30,7 @@ train:
   restart_mult: 2          # each cycle is this many times longer than the previous
   min_lr: 0.000001
   grad_clip: 5.0
+  amp: true               # bf16 mixed precision on CUDA (CTC loss stays float32)
   num_workers: 4
   deterministic: false
 out_dir: experiments/A2   # run dir = experiments/A2/<name>

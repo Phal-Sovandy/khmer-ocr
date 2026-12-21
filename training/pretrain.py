@@ -10,7 +10,7 @@ Pretrain:
               (same rule as scripts/train.py), e.g. experiments/B1/pretrain_char_s1.
   --resume  continue from a last.pt; "auto" = <run dir>/last.pt if it exists, else start fresh.
   --init-from  overrides pretrain.init_from (start from a previously pretrained encoder; the
-              pos_embed is interpolated if the input size differs, e.g. 48x96 -> 48x800).
+              pos_embed is interpolated if the input size differs, e.g. 48x96 -> 48x1100).
               The config's init_from is NOT seed-aware: with --seed, pass the seeded path.
   Outputs in the run dir:
       encoder.pt          final encoder (factory.save_encoder format) -> the one to fine-tune from

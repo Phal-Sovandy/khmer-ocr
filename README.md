@@ -47,7 +47,8 @@ Tests for everything written: `tests/test_wavenet_shapes.py`, `tests/test_contra
     conda create -n khmer-ocr python=3.11 && conda activate khmer-ocr
     pip install -r requirements.txt
 
-Device is picked automatically: CUDA, then Apple GPU (MPS), then CPU. Mixed precision (`amp`) is only used on CUDA.
+Device is picked automatically: CUDA, then Apple GPU (MPS), then CPU. Mixed precision (`train.amp`, bf16, CTC loss in float32) is only used on CUDA.
+Input is 48x1100 for every line experiment (T = 275 CTC steps): about 99% of lines fit without squashing.
 
 ## 1. Build the dataset
 

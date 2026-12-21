@@ -93,7 +93,7 @@ def test_evaluate_hf(tmp):
     saved = json.load(open(os.path.join(run, "test_results.json"), encoding="utf-8"))
     assert saved["cer"] == res["cer"]
     lines = open(os.path.join(run, "test_predictions.tsv"), encoding="utf-8").read().splitlines()
-    assert lines[0] == "idx\tgt\tpred\tcer" and len(lines) == 1 + len(TEST_TEXTS)
+    assert lines[0] == "idx\tgt\tpred\tcer\tsource" and len(lines) == 1 + len(TEST_TEXTS)
     # metrics must match the trainer's evaluate() on the same loader
     from torch.utils.data import DataLoader
     from datasets import load_from_disk

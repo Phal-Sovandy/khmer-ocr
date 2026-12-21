@@ -17,7 +17,7 @@ sys.path.insert(0, ROOT)
 from khmer_data.preprocessing import tokenize
 
 PCTS = [50, 90, 95, 99, 99.9, 100]
-CANDIDATE_W = [256, 320, 400, 480, 560, 640, 800, 960, 1280]
+CANDIDATE_W = [256, 320, 400, 480, 560, 640, 800, 960, 1100, 1280]
 
 
 def image_size(im):

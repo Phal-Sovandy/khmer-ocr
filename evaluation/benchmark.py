@@ -3,7 +3,7 @@
     python -m evaluation.benchmark --exp experiments/A1/svtr_tiny_aug_s42 [more runs] --device cuda
     python -m evaluation.benchmark --config configs/A1/train.yaml configs/A2/train.yaml --device cpu
 
-Measures, for one fixed input size (the run's data.img_h x data.img_w, 48x800 for all main
+Measures, for one fixed input size (the run's data.img_h x data.img_w, 48x1100 for all main
 experiments; a warning is printed otherwise):
     params           total, encoder only, CTC head
     flops / macs     one forward pass, batch 1, torch.utils.flop_counter.FlopCounterMode
@@ -31,7 +31,7 @@ import time
 import torch
 import yaml
 
-REF_SIZE = (48, 800)
+REF_SIZE = (48, 1100)
 
 
 def count_params(m):

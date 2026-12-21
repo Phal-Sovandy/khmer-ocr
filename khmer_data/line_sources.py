@@ -56,14 +56,24 @@ def _read_csv(path, file_col="file_name", text_col="text"):
         return [(r[file_col], r[text_col]) for r in csv.DictReader(f)]
 
 
+def _is_lfs_stub(p):
+    """A Git LFS pointer file (repo cloned without `git lfs pull`) instead of the real image."""
+    if os.path.getsize(p) > 1024:
+        return False
+    with open(p, "rb") as f:
+        return f.read(40).startswith(b"version https://git-lfs")
+
+
 def _rows_exist(rows, img_dir, drops):
     out = []
     for fn, t in rows:
         p = os.path.join(img_dir, fn)
-        if os.path.isfile(p) and os.path.getsize(p) > 200:     # < 200 B = missing or a Git LFS pointer stub
-            out.append((p, t))
-        else:
+        if not os.path.isfile(p):
             drops["missing_image"] += 1
+        elif _is_lfs_stub(p):
+            drops["git_lfs_stub"] += 1
+        else:
+            out.append((p, t))
     return out
 
 
@@ -97,8 +107,8 @@ def _load_source(s, drops):
                          s.get("file_col", "file_name"), s.get("text_col", "text"))
         rows = _rows_exist(rows, os.path.join(root, s.get("image_dir", "")), drops)
         if len(rows) == 0:
-            raise RuntimeError(f"source {name}: no images found under {root} "
-                               "(for a Git LFS repo run `git lfs pull` inside it)")
+            raise RuntimeError(f"source {name}: no images found under {root}"
+                               + (" (only Git LFS stubs: run `git lfs pull` inside it)" if drops["git_lfs_stub"] else ""))
         rx = re.compile(s["group_regex"]) if s.get("group_regex") else None
         fr = s.get("split", {"val": 0.1, "test": 0.1})
         parts = {k: [] for k in SPLITS}
@@ -115,6 +125,8 @@ def _load_source(s, drops):
 
 
 def _clean(ds, max_len, drops):
+    if len(ds) == 0:                       # map() on an empty dataset adds no columns
+        return ds
     def prep(b):
         t = [normalize(x) if isinstance(x, str) else "" for x in b["text"]]
         return {"text": t, "_n": [len(split_graphemes(x)) for x in t]}
