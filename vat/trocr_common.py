@@ -1,17 +1,10 @@
 """Shared code for train_trocr.py and evaluate_trocr.py."""
-import unicodedata
-
-import regex
 import torch
 import yaml
 from datasets import load_from_disk
 from PIL import Image
 from transformers import TrOCRProcessor, VisionEncoderDecoderModel
 from transformers.models.trocr.modeling_trocr import TrOCRSinusoidalPositionalEmbedding
-
-COENG = "\u17d2"
-ZERO_WIDTH = dict.fromkeys(map(ord, "\u200b\u200c\u200d\ufeff"))
-
 
 def load_config(path):
     with open(path, encoding="utf-8") as f:
@@ -82,39 +75,8 @@ def token_lengths(rows, tokenizer):
     return [len(ids) for ids in tokenizer(list(rows["text"])).input_ids]
 
 
-# --- metrics ---------------------------------------------------------------
-# Replace graphemes() with the segmentation in khmer_data/preprocessing.py so
-# that CER here is directly comparable with A1.
-def normalize(text):
-    text = unicodedata.normalize("NFC", text).translate(ZERO_WIDTH)
-    return " ".join(text.split())
-
-
-def graphemes(text):
-    out = []
-    for g in regex.findall(r"\X", text):
-        if out and out[-1].endswith(COENG):  # keep subscript consonants with their base
-            out[-1] += g
-        else:
-            out.append(g)
-    return out
-
-
-def edit_distance(a, b):
-    prev = list(range(len(b) + 1))
-    for i, x in enumerate(a, 1):
-        cur = [i]
-        for j, y in enumerate(b, 1):
-            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x != y)))
-        prev = cur
-    return prev[-1]
-
+# --- metrics ---
+from evaluation.metrics import compute_metrics
 
 def score(preds, refs):
-    preds, refs = [normalize(p) for p in preds], [normalize(r) for r in refs]
-    result = {}
-    for name, split in (("cer", graphemes), ("wer", str.split)):
-        errors = sum(edit_distance(split(p), split(r)) for p, r in zip(preds, refs))
-        result[name] = errors / max(1, sum(len(split(r)) for r in refs))
-    result["exact"] = sum(p == r for p, r in zip(preds, refs)) / max(1, len(refs))
-    return result
+    return compute_metrics(preds, refs, "grapheme")

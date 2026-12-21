@@ -84,7 +84,7 @@ def image_hash(im):
 def main():
     ap = argparse.ArgumentParser()
     here = os.path.dirname(os.path.abspath(__file__))
-    ap.add_argument("--config", default=os.path.join(here, "data_gold.yaml"))
+    ap.add_argument("--config", default=os.path.join(here, "data_self.yaml"))
     ap.add_argument("--repo", default=os.path.dirname(here), help="path to the khmer-ocr repo")
     a = ap.parse_args()
     cfg = yaml.safe_load(open(a.config))
