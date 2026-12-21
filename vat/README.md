@@ -32,18 +32,6 @@ It is a reference model, separate from experiments A/B/C.
 Outputs are in `experiments/R1_trocr_base_ft/`: `best/` (model), `eval_val.json`, `eval_test.json`.
 Use a GPU for full training. If it runs out of memory, set `gradient_checkpointing: true` or lower `batch_size`.
 
-## Fix before full training
-
-In `vat/trocr_common.py`, replace everything from the `# --- metrics` line to the end with:
-
-    # --- metrics ---
-    from evaluation.metrics import compute_metrics
-
-    def score(preds, refs):
-        return compute_metrics(preds, refs, "grapheme")
-
-This measures CER the same way as A1.
-
 ## Compared with the whole project (reviewed 21 December 2026, by reading the code)
 
 | Part | Main project | vat |
