@@ -1,0 +1,62 @@
+# Synthetic data for Phase 3 contrastive pretraining (scripts/data/generate_synthetic.py)
+#   python scripts/data/generate_synthetic.py --mode graphemes
+#   python scripts/data/generate_synthetic.py --mode lines
+seed: 1234
+lines: configs/data/lines_v2.yaml   # recognition data recipe: train = text source; val/test = leakage filter
+img_w: 1100                      # only used to apply the same max line length as the recognizer
+
+# paths or globs (relative = repo root). Fonts without Khmer coverage are skipped automatically.
+# Drop extra fonts (Noto Sans/Serif Khmer, Battambang, Hanuman, Kantumruy, Moul, ...) into fonts/.
+fonts:
+  - C:/Windows/Fonts/KhmerUI*.ttf
+  - C:/Windows/Fonts/KhmerOS*.ttf
+  - C:/Windows/Fonts/daunpenh.ttf
+  - C:/Windows/Fonts/moolbor.ttf
+  - C:/Windows/Fonts/LeelawUI*.ttf
+  - C:/Windows/Fonts/LeelaUIb.ttf
+  - fonts/**/*.ttf
+  - fonts/**/*.otf
+exclude_fonts: []           # substrings, e.g. [muol] to drop decorative display fonts
+
+render:                     # shared paper / ink / degradation settings
+  paper_level: [195, 255]
+  p_blur: 0.3
+  max_blur: 1.0
+  p_noise: 0.4
+  max_noise: 10
+  p_contrast: 0.5
+  contrast: [0.6, 1.2]
+
+graphemes:
+  out_dir: data/built/synth_graphemes_v1
+  from_train: true          # Khmer grapheme clusters of the TRAIN split
+  vocab_json: null          # e.g. experiments/A1_svtr_tiny_aug/vocab.json (adds its units)
+  include_non_khmer: false  # digits / latin / punctuation
+  extra: []                 # extra clusters to render
+  variants_per_font: 4
+  canvas_h: 48
+  size_frac: [0.36, 0.48]   # font size as a fraction of canvas_h (tall stacks shrink automatically)
+  baseline_frac: 0.58       # baseline position inside the canvas when the ink fits there
+  margin_x: [2, 8]          # px of background left/right of the ink
+  p_bold: 0.15
+  max_blur: 0.8             # graphemes are small: keep degradation milder
+
+lines:
+  out_dir: data/built/synth_lines_v1
+  from_train: true          # TRAIN texts only (never val/test)
+  corpus_files: []          # plain-text Khmer files, one paragraph per line
+  max_corpus_lines: 50000
+  chunk_graphemes: [8, 50]  # corpus lines are cut into chunks of this many graphemes
+  renders_per_text: 2
+  font_size: [28, 44]
+  canvas_h_per_size: [1.7, 2.3]
+  baseline_frac: 0.6
+  margin_x: [4, 24]
+  p_bold: 0.2
+  drop_containing_heldout: true
+  min_heldout_graphemes: 4  # only val/test lines this long count for the containment check
+  p_affine: 0.5
+  max_rot: 1.5
+  max_shear: 0.25
+  p_perspective: 0.3
+  perspective: 0.03

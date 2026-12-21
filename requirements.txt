@@ -8,3 +8,5 @@ pyclipper
 shapely
 datasets
 transformers>=4.46        # TrOCR only (models/trocr.py)
+matplotlib                # plots (evaluation/visualization.py, scripts/data/eda.py)
+fonttools                 # optional: font coverage check in scripts/data/generate_synthetic.py

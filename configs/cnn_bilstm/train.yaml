@@ -1,0 +1,30 @@
+# CNN + BiLSTM + CTC (teammate model from branch `feature/cnn-bilstm-ctc`; models/cnn_bilstm.py).
+# Same data, trainer, augmentation and evaluation as A1; model and optimizer settings from the teammate's notebook.
+#   python scripts/train.py --config configs/cnn_bilstm/train.yaml
+name: cnn_bilstm
+seed: 42
+data:
+  lines: configs/data/lines_v2.yaml
+  unit: grapheme
+  img_h: 64                 # as in the notebook (grayscale inside the model)
+  img_w: 1464               # A1's 1100 scaled to height 64 (same aspect); 366 CTC time steps
+  max_label_len: 275        # A1's length cap, so it sees exactly the same lines
+  augment: true
+  # limit: 200
+model:
+  arch: cnn_bilstm
+  hidden_size: 256
+train:
+  epochs: 200
+  batch_size: 16
+  lr: 0.001
+  weight_decay: 0.01
+  warmup_epochs: 3
+  restart_epochs: 197       # one cosine cycle after warmup (the notebook used plateau LR + early stopping)
+  restart_mult: 1
+  min_lr: 0.000001
+  grad_clip: 5.0
+  amp: true
+  num_workers: 4
+  deterministic: false
+out_dir: experiments/cnn_bilstm

@@ -1,11 +1,157 @@
-# Khmer OCR
+# Khmer Handwritten OCR (team project)
 
-Khmer handwritten text-line recognition (SVTR-T + CTC), plus an optional DBNet++ detector for full-page OCR.
+Khmer handwritten text-line recognition. Each team member builds one recognition model; all models share one data
+pipeline, trainer and evaluation, so their results are directly comparable. An optional DBNet++ detector for
+full-page OCR is parked (`detection/`, `pipeline/`).
 
-## Project status (as of 21 December 2026)
+## Team and models
 
-Status key: **Done** = verified by running it. **Written** = code exists, not yet run. Detection / full-page OCR
-(`detection/`, `pipeline/`) is parked: the current goal is the recognizer only.
+| Member | GitHub | Model | Type | Code | Config | Status (21 December 2026) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Phal Sovandy | Phal-Sovandy | **SVTR-T** (+ WaveNet-SVTR and contrastive pretraining, see [SVTR](#svtr-phal-sovandy)) | vision transformer, CTC | `models/svtr.py` | `configs/A1/train.yaml` | Trained 200 epochs, best val CER 29.5% (test eval pending) |
+| Vann Vat | monotai | **TrOCR** (pretrained `microsoft/trocr-base-handwritten`, fine-tuned) | ViT encoder + Transformer decoder | `models/trocr.py` | `configs/trocr/train.yaml` | Tested with a tiny model; real weights not yet run |
+| Mony Meakputsoktheara | araeht | **CRNN** | VGG-style CNN + BiLSTM, CTC | `models/crnn.py` | `configs/crnn/train.yaml` | Smoke-tested (tests + 1 epoch on real data) |
+| Chim Panhaprasith | CPS168 | **CNN-BiLSTM** | CNN + projection + BiLSTM, CTC | `models/cnn_bilstm.py` | `configs/cnn_bilstm/train.yaml` | Smoke-tested (tests + 1 epoch on real data) |
+| Chhi Hangcheav | Hangcheavchhi | **ResNet-18 CRNN** | ImageNet ResNet-18 + BiLSTM, CTC | `models/resnet_crnn.py` | `configs/resnet_crnn/train.yaml` | Smoke-tested; code reconstructed from the member's README (see [notes](#resnet-18-crnn-chhi-hangcheav)) |
+
+### Results (test set, same protocol for every model)
+
+| Model | Params | Input | Test CER | Exact match | Run |
+| --- | --- | --- | --- | --- | --- |
+| SVTR-T | 4.7M | 48x1100 | – | – | `experiments/A1/svtr_tiny_aug_s42` |
+| TrOCR | 334M | 384x384 | – | – | `experiments/trocr/trocr_base_ft` |
+| CRNN | 9.1M | 32x1100 | – | – | `experiments/crnn/crnn` |
+| CNN-BiLSTM | 7.2M | 64x1464 | – | – | `experiments/cnn_bilstm/cnn_bilstm` |
+| ResNet-18 CRNN | 4.1M | 64x1464 | – | – | `experiments/resnet_crnn/resnet_crnn` |
+
+Params are counted with the `lines_v2` grapheme vocabulary (1,871 classes incl. blank). Fill in the rest from
+`<run>/test_results.json` (`scripts/evaluate.py`). CER is over graphemes; select on val, report test once.
+
+## Shared pipeline
+
+Every model uses the same:
+
+- **data:** `configs/data/lines_v2.yaml` (all sources combined at load time, same splits, same drops);
+- **labels and metric:** NFC-normalized text, CER over Khmer graphemes (`evaluation/metrics.py`);
+- **preprocessing and augmentation:** `khmer_data/recognition_dataset.py`, `khmer_data/augmentation.py`;
+- **training:** `scripts/train.py` + `training/trainer.py` (AdamW, warmup + cosine, bf16 on CUDA, best checkpoint by val CER);
+- **evaluation:** `scripts/evaluate.py` (overall and per data source).
+
+Models only differ in `models/<model>.py` and in their config (`model:` and `train:` settings, input size).
+Models with a different input size keep exactly the same lines through `data.max_label_len: 275`.
+
+![Shared pipeline: data, preprocessing, one model per member, decoding, scoring](docs/architectures/pipeline.png)
+
+### Setup
+
+    conda create -n khmer-ocr python=3.11 && conda activate khmer-ocr
+    pip install -r requirements.txt
+
+Device is picked automatically: CUDA, then Apple GPU (MPS), then CPU. Mixed precision (`train.amp`, bf16, CTC loss in
+float32) is only used on CUDA. TrOCR downloads ~1.3 GB on its first run and ResNet-18 CRNN the ImageNet weights
+(~45 MB); both are cached (Hugging Face cache: `HF_HOME`).
+
+### Data
+
+Four datasets, all handwritten Khmer text lines:
+
+| Dataset | Source | License | Train | Val | Test |
+| --- | --- | --- | ---: | ---: | ---: |
+| SoyVitou Khmer handwritten 4.2k | Hugging Face: [SoyVitou/khmer-handwritten-dataset-4.2k](https://huggingface.co/datasets/SoyVitou/khmer-handwritten-dataset-4.2k) | MIT | 3,710 | 232 | 225 |
+| Thareah Khmer handwriting | Hugging Face: [Thareah/khmer-handwriting](https://huggingface.co/datasets/Thareah/khmer-handwriting) | MIT | 2,598 | 132 | 133 |
+| CADT course gold set (`khmer_hw_ocr_v1.0_gold`) | CADT Computer Vision course release (both annotators agreed on every label) | course-only: **never commit or upload** | 1,574 | 193 | 217 |
+| LaySopanha Khmer handwritten dataset | GitHub: [LaySopanha/Khmer-Handwritten-Dataset](https://github.com/LaySopanha/Khmer-Handwritten-Dataset) | CC BY 4.0 | 2,939 | 378 | 304 |
+| **Total** | | | **10,821** | **935** | **879** |
+
+Counts are the lines each model trains and is tested on (after the cleaning below).
+
+**Step 1, the two Hugging Face datasets.** Listed in `configs/data/data_v1.yaml`:
+
+    python scripts/data/build_dataset.py
+
+This downloads both, keeps `image` + `text`, normalizes labels (NFC, zero-width characters removed, whitespace
+collapsed), drops empty labels and labels longer than `max_graphemes`, removes duplicate images, and splits **by a hash
+of the text**, so the same sentence never appears in two splits. Both datasets go into one build (not in Git):
+
+    data/built/khmer_lines_v1/
+    ├── all/          # every cleaned row
+    ├── splits/       # DatasetDict: train / val / test
+    └── report.json   # row counts, drops, per-dataset counts, split hashes
+
+Build v1: 7,093 rows (SoyVitou 4,202 + Thareah 2,891) → train 6,371 / val 364 / test 358. Pin `revision:` to a commit
+hash once the data is final.
+
+**Step 2, the other two datasets.** Put them under `data/raw/`:
+
+| Dataset | Where | How | Split |
+| --- | --- | --- | --- |
+| CADT gold set | `data/raw/khmer_hw_ocr_v1.0_gold/` | copy the course release (`train/ val/ test/` + `metadata.csv`) | kept (writer-disjoint) |
+| LaySopanha | `data/raw/Khmer-Handwritten-Dataset/` | `git clone https://github.com/LaySopanha/Khmer-Handwritten-Dataset data/raw/Khmer-Handwritten-Dataset` + `git lfs pull` | by page, 80/10/10 |
+
+**How they are combined.** Experiment configs point at a recipe, `data.lines: configs/data/lines_v2.yaml`, and
+`khmer_data/line_sources.py` combines the datasets every time data is loaded (nothing merged on disk). Each dataset
+keeps its own split. Lines longer than `max_graphemes` (200 in `lines_v2.yaml`) or `data.max_label_len` (default
+`img_w // 4` = CTC steps) graphemes are dropped, and any val/test text found in train (from any dataset) is removed from
+train. `scripts/evaluate.py` reports CER for every dataset separately (e.g. the gold test set alone). Each run saves
+`data_report.json` (counts, drops, split fingerprints), so you can check two runs saw the same data. Add a dataset to
+the recipe before the comparative runs, never between them.
+
+    python tests/test_line_sources.py
+    python scripts/data/eda.py --config configs/A1/train.yaml     # stats of the combined data
+
+### Train and evaluate any model
+
+    python scripts/train.py --config configs/<model>/train.yaml [--seed 42]
+    python scripts/train.py --config configs/<model>/train.yaml --resume experiments/<model>/<name>/last.pt
+    python scripts/evaluate.py --exp experiments/<model>/<name> --split val      # test: once, at the end
+
+`<model>` is `A1` (SVTR-T), `trocr`, `crnn`, `cnn_bilstm` or `resnet_crnn`. Each run writes to
+`experiments/<model>/<name>[_s<seed>]/`: `config.yaml`, `vocab.json`, `data_report.json`, `best.pt` (lowest val CER),
+`last.pt`, `log.jsonl`. `scripts/evaluate.py` writes `<split>_results.json` and `<split>_predictions.tsv`.
+
+- **Smoke test:** set `data.limit: 200` to train on the first 200 rows of each split, then delete the run folder
+  (its `vocab.json` would otherwise be reused by the real run).
+- The vocab is built from **train labels only**; unknown graphemes in val/test count as errors.
+- CER sits at 1.0 for the first epochs of a CTC model while it predicts only blanks. That is normal.
+- Speed and size: `python -m evaluation.benchmark --config configs/<model>/train.yaml --device cpu`.
+- Error report: `python -m evaluation.visualization errors --exp <run> --n 30 --out reports/errors_<model>.html`.
+- Quick look at predictions: `notebooks/test_samples.ipynb`.
+
+### Adding or changing your model
+
+1. Put the network in `models/<model>.py`. A CTC model maps `(B, 3, img_h, img_w)` images in [-1, 1] to logits
+   `(B, T, num_classes)` with class 0 = blank (see `models/crnn.py`). A model with its own tokenizer and decoding sets
+   `seq2seq = True` and provides `loss(imgs, texts)` and `decode(imgs)` (see `models/trocr.py`).
+2. Register it in `models/factory.py` under a new `model.arch`.
+3. Copy `configs/A1/train.yaml` to `configs/<model>/train.yaml`, change `model:`, `train:`, `img_h`/`img_w` and
+   `out_dir`; keep `data.lines` and `data.unit`, and set `data.max_label_len: 275` if your `img_w // 4` differs.
+4. Add a test in `tests/` (see `tests/test_teammate_models.py`) and run a smoke test with `data.limit: 200`.
+
+### Team rules
+
+- Same data recipe (`configs/data/lines_v2.yaml`) and label unit (`grapheme`) for every model.
+- Select checkpoints on val only; report test once per model.
+- CER is over graphemes. WER splits on spaces, which Khmer mostly doesn't use, so treat it as indicative only.
+
+### Tests
+
+`python tests/<file>.py`: `test_svtr_shapes.py`, `test_wavenet_shapes.py`, `test_contrastive.py`,
+`test_contrastive_data.py`, `test_evaluation.py`, `test_line_sources.py`, `test_detection.py`, `test_trocr.py`,
+`test_teammate_models.py`. svtr, wavenet, evaluation, line_sources, trocr and teammate_models pass on the training
+machine; contrastive and detection have not been run yet.
+
+## Models
+
+Diagrams: block height shows the feature-map height, the label under each block is its output shape (C × H × W, or
+steps × features once the line is a sequence), and vermilion marks the part that reads the whole line in context.
+Regenerate them with `python docs/architectures/draw_architectures.py`.
+
+### SVTR (Phal Sovandy)
+
+![SVTR-T architecture](docs/architectures/svtr.png)
+
+SVTR-T trained from scratch (A1), a WaveNet-style variant (A2), and contrastive pretraining at character (B) and
+line (C) level. Input 48x1100 (T = 275 CTC steps): about 99% of lines fit without squashing.
 
 | Phase | Item | Files | Status |
 | --- | --- | --- | --- |
@@ -22,98 +168,10 @@ Status key: **Done** = verified by running it. **Written** = code exists, not ye
 | 4 | Efficiency benchmark (params, FLOPs, latency, memory, size) | `evaluation/benchmark.py` | Written |
 | 4 | Results table (2x3 grid, RQ1-RQ4, ablations), plots, HTML error report | `evaluation/aggregate_results.py`, `evaluation/visualization.py` | Written |
 | 4 | Multi-seed orchestrator | `scripts/run_experiments.py` | Written (dry run checked) |
-| ref | **TrOCR** reference: pretrained `microsoft/trocr-base-handwritten` fine-tuned on the same data, same trainer/evaluation | `models/trocr.py`, `configs/trocr/train.yaml` | Written |
 
-Tests for everything written: `tests/test_wavenet_shapes.py`, `tests/test_contrastive.py`,
-`tests/test_contrastive_data.py`, `tests/test_evaluation.py` (none run yet with torch).
+Status key: **Done** = verified by running it. **Written** = code exists, not yet run.
 
-### Next steps
-
-1. Run all tests on the training machine (`python tests/<file>.py` for each).
-2. Evaluate A1 on test: `python scripts/evaluate.py --exp experiments/A1/svtr_tiny_aug_s42`, then freeze A1 (commit + tag).
-3. Generate synthetic data (needs Pillow with raqm for correct Khmer shaping; check
-   `python -c "from PIL import features; print(features.check('raqm'))"`), then look at `samples/*.png`.
-4. Smoke-test each new pipeline with `data.limit: 200`, then run the matrix with `scripts/run_experiments.py`.
-
-### Known limitations and open decisions
-
-- WER is not meaningful for Khmer until a word-segmentation convention is chosen
-- Label unit is grapheme for every experiment
-- Line pretraining (C) uses the TRAIN split (+ synthetic lines) only; the textline CLI refuses val/test splits
-- The cosine-restart schedule (14, 28, 56, 112) is cut at epoch 200, inside the 4th cycle; kept as is for every
-  experiment, since A1 is frozen with it
-
-## Setup
-
-    conda create -n khmer-ocr python=3.11 && conda activate khmer-ocr
-    pip install -r requirements.txt
-
-Device is picked automatically: CUDA, then Apple GPU (MPS), then CPU. Mixed precision (`train.amp`, bf16, CTC loss in float32) is only used on CUDA.
-Input is 48x1100 for every line experiment (T = 275 CTC steps): about 99% of lines fit without squashing.
-
-## 1. Build the dataset
-
-Sources are listed in `configs/data/data_v1.yaml` (currently `SoyVitou/khmer-handwritten-dataset-4.2k` and `Thareah/khmer-handwriting`).
-
-    python scripts/data/build_dataset.py
-
-This downloads every source, keeps `image` + `text`, normalizes labels (NFC, zero-width characters removed, whitespace collapsed),
-drops empty labels and labels longer than `max_graphemes` (100 = CTC time steps), removes duplicate images,
-and splits **by a hash of the text**, so the same sentence never appears in two splits.
-
-Output (not in Git):
-
-    data/built/khmer_lines_v1/
-    ├── all/          # every cleaned row
-    ├── splits/       # DatasetDict: train / val / test  ← used for training
-    └── report.json   # row counts, drops, per-source counts, split hashes
-
-Current build (v1): 7,093 rows → train 6,371 / val 364 / test 358; 1,430 distinct graphemes in train.
-
-To add a dataset, add an entry under `sources:` and rebuild. Pin `revision:` to a commit hash once the data is final.
-
-### Data v2: several sources combined at load time
-
-Experiment configs don't point at one folder; they point at a recipe, `data.lines: configs/data/lines_v2.yaml`,
-and `khmer_data/line_sources.py` combines the sources every time data is loaded (nothing merged on disk):
-
-| Source | Where | Split |
-| --- | --- | --- |
-| `hf_v1` (SoyVitou 4.2k + Thareah) | `data/built/khmer_lines_v1/splits` (step above) | kept (text-hash split) |
-| `cadt_gold` (CADT course gold set) | `data/raw/khmer_hw_ocr_v1.0_gold/` | kept (writer-disjoint); **course-only, never commit/upload** |
-| `laysopanha` (CC BY 4.0) | `git clone https://github.com/LaySopanha/Khmer-Handwritten-Dataset data/raw/Khmer-Handwritten-Dataset` + `git lfs pull` | by page, 80/10/10 |
-
-Labels are normalized, lines longer than `img_w // 4` graphemes are dropped, and any val/test text found in
-train (from any source) is removed from train. `scripts/evaluate.py` reports CER for every source separately
-(e.g. the gold test set alone). Each run saves `data_report.json` (counts, drops, split fingerprints), so you
-can check two runs saw the same data. To add a dataset, add an entry to the recipe; do that before the
-comparative experiments, never between them.
-
-    python tests/test_line_sources.py
-    python scripts/data/eda.py --config configs/A1/train.yaml     # stats of the combined data
-
-## 2. Train the recognizer (A1)
-
-    python scripts/train.py --config configs/A1/train.yaml [--seed 42]
-    python scripts/train.py --config configs/A1/train.yaml --seed 42 --resume experiments/A1/svtr_tiny_aug_s42/last.pt
-
-Each run writes to `experiments/<ID>/<name>[_s<seed>]/`: `config.yaml`, `vocab.json`, `best.pt` (lowest val CER), `last.pt`, `log.jsonl`.
-
-Notes:
-
-- **Smoke test:** set `data.limit: 200` to train on the first 200 rows of each split. Delete the experiment folder
-  afterwards. `vocab.json` is reused if it exists, so a vocab built from 200 rows would be carried into the real run.
-- The vocab is built from **train labels only**. Unknown graphemes in val/test count as errors.
-- CER sits at 1.0 for the first epochs while the model predicts only blanks. That is normal for CTC.
-
-## 3. Synthetic data (needed for B and C)
-
-    python scripts/data/generate_synthetic.py --mode graphemes   # -> data/built/synth_graphemes_v1 (B pretraining)
-    python scripts/data/generate_synthetic.py --mode lines       # -> data/built/synth_lines_v1 (optional, C pretraining)
-
-Fonts come from `configs/data/synth_v1.yaml` (Windows Khmer fonts + an optional `fonts/` folder). Expect ~150-250 MB for graphemes.
-
-## 4. All experiments
+**Experiments**
 
 | ID | Architecture | Strategy | Configs |
 | --- | --- | --- | --- |
@@ -123,7 +181,14 @@ Fonts come from `configs/data/synth_v1.yaml` (Windows Khmer fonts + an optional 
 | C1 / C2 | SVTR-T / WaveNet-SVTR | line-level contrastive, then CTC fine-tune | `configs/C*/pretrain.yaml`, `finetune.yaml` |
 
 Fine-tune configs are exact copies of the from-scratch counterpart plus `model.init_from`, so only the
-initialisation differs. Everything (pretrain, fine-tune with the same seed's encoder, test eval, benchmark, results table):
+initialisation differs. Synthetic data for B and C (needs Pillow with raqm for correct Khmer shaping; check
+`python -c "from PIL import features; print(features.check('raqm'))"`):
+
+    python scripts/data/generate_synthetic.py --mode graphemes   # -> data/built/synth_graphemes_v1 (B pretraining)
+    python scripts/data/generate_synthetic.py --mode lines       # -> data/built/synth_lines_v1 (optional, C pretraining)
+
+Fonts come from `configs/data/synth_v1.yaml` (Windows Khmer fonts + an optional `fonts/` folder). Expect ~150-250 MB
+for graphemes. Everything (pretrain, fine-tune with the same seed's encoder, test eval, benchmark, results table):
 
     python scripts/run_experiments.py --exp A1 A2 B1 B2 C1 C2 --seeds 42 43 44 --dry-run   # print the plan
     python scripts/run_experiments.py --exp A1 A2 B1 B2 C1 C2 --seeds 42 43 44 --skip-done
@@ -136,21 +201,17 @@ Single steps:
     python scripts/evaluate.py --exp experiments/B1/finetune_s42
     python -m evaluation.benchmark --config configs/A1/train.yaml configs/A2/train.yaml --device cpu
     python -m evaluation.aggregate_results            # -> reports/results.md, reports/results.json
-    python -m evaluation.visualization errors --exp experiments/A1/svtr_tiny_aug_s42 --n 30 --out reports/errors_A1.html
 
-Quick look at predictions: `notebooks/test_samples.ipynb`.
+**Next steps**
 
-### Legacy: TSV + image files
+1. Evaluate A1 on test: `python scripts/evaluate.py --exp experiments/A1/svtr_tiny_aug_s42`, then freeze A1
+   (`configs/A1/train.yaml` and `models/svtr.py`, commit + tag) before any comparative experiment.
+2. Generate synthetic data, then look at `samples/*.png`.
+3. Smoke-test each new pipeline with `data.limit: 200`, then run the matrix with `scripts/run_experiments.py`.
 
-`scripts/legacy/train_tsv.py` / `evaluate_tsv.py` with `configs/legacy/baseline_svtr.yaml` read `data/{train,val,test}.tsv`
-(one line per sample: `relative_image_path<TAB>text`, paths relative to `data.root`).
+**SVTR-T deviations from the paper**
 
-    python scripts/legacy/train_tsv.py --config configs/legacy/baseline_svtr.yaml
-    python scripts/legacy/evaluate_tsv.py --config configs/legacy/baseline_svtr.yaml
-
-## Model: SVTR-T deviations from the paper
-
-- D1: input width configurable (default 400 → T = 100) instead of 100.
+- D1: input width configurable (configs use 1100 → T = 275) instead of 100.
 - D2: Khmer vocabulary; blank = index 0.
 - D3: pure linear CTC head, no auxiliary heads.
 - D4: final 1x1 conv implemented as an equivalent `nn.Linear`.
@@ -160,12 +221,49 @@ Still to verify against PaddleOCR `ppocr/modeling/backbones/rec_svtr.py`: post-n
 final LayerNorm after stage 3, drop-path 0.1, last_drop 0.1, local window [7, 11], merging conv,
 param count (~4.1M in paper; ours 4.26M with the Khmer vocab), `svtr_small` values (placeholders).
 
-## Experiment rules
+**Known limitations and open decisions**
 
-- Freeze `configs/A1/train.yaml` and `models/svtr.py` (commit + tag) before any comparative experiment.
-- Label unit (`grapheme` vs `codepoint`) and the data build (`khmer_lines_v1`) must stay identical across all experiments.
-- Select checkpoints on val only; report test once per experiment.
-- CER is over graphemes. WER splits on spaces, which Khmer mostly doesn't use, so treat it as indicative only.
+- Line pretraining (C) uses the TRAIN split (+ synthetic lines) only; the textline CLI refuses val/test splits.
+- The cosine-restart schedule (14, 28, 56, 112) is cut at epoch 200, inside the 4th cycle; kept as is for every
+  SVTR experiment, since A1 is frozen with it.
+
+### TrOCR (Vann Vat)
+
+![TrOCR architecture](docs/architectures/trocr.png)
+
+Pretrained `microsoft/trocr-base-handwritten` (ViT encoder + Transformer decoder) fine-tuned on our data, wrapped
+in `models/trocr.py`. It is not a CTC model: it uses its own BPE tokenizer (~5.6 tokens per Khmer grapheme, longest
+line ~490 tokens) and autoregressive decoding, so it provides `loss()` and `decode()` that the trainer and
+evaluation call instead of CTC. Lines are resized into 384x384. Fine-tuning: lr 5e-5, batch 8, 20 epochs.
+
+### CRNN (Mony Meakputsoktheara)
+
+![CRNN architecture](docs/architectures/crnn.png)
+
+VGG-style CNN (height 32 → 1) + 2-layer BiLSTM (256) + CTC, from branch `crnn`; the layers are unchanged.
+Input 32x1100 (T = 275). Training settings from the member's config: lr 5e-4, batch 16, 100 epochs.
+
+### CNN-BiLSTM (Chim Panhaprasith)
+
+![CNN-BiLSTM architecture](docs/architectures/cnn_bilstm.png)
+
+CNN (conv-BN-ReLU) → flatten height → linear projection → 2-layer BiLSTM (256) → CTC, ported unchanged from the
+member's notebook (branch `feature/cnn-bilstm-ctc`); the model converts our RGB input to grayscale as the original did.
+Input 64x1464 (T = 366). Training settings from the notebook: lr 1e-3, weight decay 0.01, batch 16.
+
+### ResNet-18 CRNN (Chhi Hangcheav)
+
+![ResNet-18 CRNN architecture](docs/architectures/resnet_crnn.png)
+
+ImageNet ResNet-18 (stem + layer1-3, grayscale first layer, stride (2,1) in layer2/3) → 2-layer BiLSTM (128) → CTC,
+3.6M parameters with the member's 168-class vocabulary (4.1M with ours). **Reconstructed from the method section of the member's README**: the branch
+`feature/khmer-ocr-resnet18-ctc` contains only an older script without the ResNet code, so check `models/resnet_crnn.py`
+against the member's real code. Input 64x1464 (T = 366). Training settings from the README: head lr 2e-3, backbone
+lr 5e-4 (`model.backbone_lr`), batch 16, 60 epochs.
+
+**Note for all ported models:** the architectures are the members' own; data, label unit (graphemes instead of code
+points), preprocessing, augmentation and the learning-rate schedule now come from the shared pipeline, so numbers
+differ from the members' original runs.
 
 ## Full OCR pipeline (detection + recognition): parked, not in the current scope
 
@@ -189,35 +287,44 @@ Limitations: no deformable conv in the backbone (the paper uses DCN in ResNet-50
 reading order is single-column (lines grouped by vertical overlap); text lines longer than T characters are squeezed
 to the recognizer width (split long lines if needed); cv2 can't draw Khmer text, so visualized boxes are numbered.
 
+### Legacy: TSV + image files
+
+`scripts/legacy/train_tsv.py` / `evaluate_tsv.py` with `configs/legacy/baseline_svtr.yaml` read `data/{train,val,test}.tsv`
+(one line per sample: `relative_image_path<TAB>text`, paths relative to `data.root`).
+
+    python scripts/legacy/train_tsv.py --config configs/legacy/baseline_svtr.yaml
+    python scripts/legacy/evaluate_tsv.py --config configs/legacy/baseline_svtr.yaml
+
 ## Project layout
 
 Run every command from the repo root.
 
-    configs/              one folder per experiment + shared configs
-      A1/ A2/             from scratch (train.yaml)
-      B1/ B2/ C1/ C2/     contrastive pretraining (pretrain.yaml) + CTC fine-tuning (finetune.yaml)
-      ablations/          shortlisted ablations (run by run_experiments.py); optional/ = the rest
-      trocr/              TrOCR reference model (train.yaml): python scripts/train.py --config configs/trocr/train.yaml
+    models/               one file per model + factory.py (builds a model from config: model.arch)
+                          svtr.py (SVTR-T) · wavenet_svtr.py + convolution_blocks.py (WaveNet-SVTR) ·
+                          contrastive_encoder.py (pretraining) · trocr.py (TrOCR) · crnn.py (CRNN) ·
+                          cnn_bilstm.py (CNN-BiLSTM) · resnet_crnn.py (ResNet-18 CRNN)
+    configs/              one folder per model / experiment + shared configs
+      A1/ A2/             SVTR-T, WaveNet-SVTR from scratch (train.yaml)
+      B1/ B2/ C1/ C2/     SVTR contrastive pretraining (pretrain.yaml) + CTC fine-tuning (finetune.yaml)
+      ablations/          SVTR ablations (run by run_experiments.py); optional/ = the rest
+      trocr/ crnn/ cnn_bilstm/ resnet_crnn/   the other members' models (train.yaml each)
       data/               data recipes: lines_v2.yaml (recognition data), data_v1.yaml (HF build), synth_v1.yaml
       detection/ legacy/  parked DBNet++ config, old TSV config
     scripts/              entry points
-      train.py            train / fine-tune a recognizer
-      evaluate.py         test-set evaluation (overall + per source)
-      run_experiments.py  whole matrix: pretrain -> fine-tune -> evaluate -> benchmark -> results table
+      train.py            train / fine-tune any recognizer
+      evaluate.py         evaluation (overall + per source)
+      run_experiments.py  SVTR matrix: pretrain -> fine-tune -> evaluate -> benchmark -> results table
       data/               build_dataset.py · generate_synthetic.py · eda.py
       ocr/  legacy/       parked full-page OCR tools, old TSV scripts
     khmer_data/           preprocessing, datasets, augmentation, line_sources (combines data sources at load time)
-    models/               svtr.py (frozen A1) · wavenet_svtr.py · convolution_blocks.py · contrastive_encoder.py · factory.py
-                          trocr.py (TrOCR reference: own tokenizer, loss and decoding instead of CTC; needs transformers)
     losses/               contrastive_loss.py (NT-Xent, same-id masking, SupCon)
-    training/             trainer.py (CTC; seq2seq models such as TrOCR use their own loss) · pretrain.py · pretrain_character.py · pretrain_textline.py (python -m training.…)
+    training/             trainer.py (CTC; seq2seq models such as TrOCR use their own loss) · pretrain.py ·
+                          pretrain_character.py · pretrain_textline.py (python -m training.…)
     evaluation/           metrics · benchmark · aggregate_results · visualization (python -m evaluation.…)
     detection/ pipeline/  parked (full-page OCR)
-    notebooks/            test_samples.ipynb (predictions on dataset images) · eda.ipynb
+    notebooks/            test_samples.ipynb (predictions on dataset images) · eda.ipynb · test_data.ipynb
     tests/                python tests/<file>.py
-    docs/                 project proposal
+    docs/                 project proposal · architectures/ (diagrams + draw_architectures.py)
     data/                 raw/ (downloaded datasets) · built/ (generated)      — not in Git
-    experiments/          experiments/<ID>/<run>_s<seed>/                    — not in Git
+    experiments/          experiments/<model>/<run>[_s<seed>]/                — not in Git
     reports/              results tables, plots, error reports                — not in Git
-
-
