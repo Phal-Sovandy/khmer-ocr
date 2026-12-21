@@ -90,13 +90,16 @@ class TrOCRRecognizer(nn.Module):
 
     @torch.no_grad()
     def decode(self, imgs, return_conf=False):
-        """Predicted strings; with return_conf also the mean max-probability per generated token."""
+        """Predicted strings; with return_conf also a confidence in [0, 1] per line: the mean max-probability
+        per generated token (greedy), or the length-normalized sequence probability (beam search)."""
         out = self.model.generate(pixel_values=self._pixels(imgs), return_dict_in_generate=True,
                                   output_scores=return_conf)
         texts = self.tokenizer.batch_decode(out.sequences, skip_special_tokens=True,
                                             clean_up_tokenization_spaces=False)
         if not return_conf:
             return texts
+        if getattr(out, "sequences_scores", None) is not None:      # beam search: per-beam scores differ
+            return texts, out.sequences_scores.float().exp().tolist()
         probs = torch.stack(out.scores, 1).float().softmax(-1).max(-1).values      # (B, steps)
         live = out.sequences[:, 1:1 + probs.size(1)] != self.tokenizer.pad_token_id
         conf = (probs * live).sum(1) / live.sum(1).clamp(min=1)

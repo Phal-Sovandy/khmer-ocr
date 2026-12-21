@@ -2,6 +2,11 @@
 
 Config keys (cfg["model"]):
     arch:            svtr (A1, default) | wavenet_svtr (A2) | trocr (reference model, models/trocr.py)
+                     teammate CTC models: crnn (models/crnn.py) | cnn_bilstm (models/cnn_bilstm.py)
+                     | resnet_crnn (models/resnet_crnn.py)
+    hidden_size:     BiLSTM size (crnn, cnn_bilstm, resnet_crnn)
+    pretrained:      ImageNet backbone weights (resnet_crnn, default true)
+    backbone_lr:     separate learning rate for the pretrained backbone (resnet_crnn)
     variant:         tiny | small            (svtr only)
     drop_path_rate:  float
     wavenet:         dict of WaveNet-SVTR options (see models/wavenet_svtr.py)
@@ -34,6 +39,16 @@ def build_model(cfg, vocab, img_size=None, load_pretrained=True):
     elif _arch(cfg) == "wavenet_svtr":
         from models.wavenet_svtr import build_wavenet_svtr
         model = build_wavenet_svtr(m, img_size, n)
+    elif _arch(cfg) == "crnn":
+        from models.crnn import CRNNRecognizer
+        model = CRNNRecognizer(n, m.get("hidden_size", 256), img_size[0])
+    elif _arch(cfg) == "cnn_bilstm":
+        from models.cnn_bilstm import CNNBiLSTMRecognizer
+        model = CNNBiLSTMRecognizer(n, img_size[0], m.get("hidden_size", 256))
+    elif _arch(cfg) == "resnet_crnn":
+        from models.resnet_crnn import ResNetCRNNRecognizer      # ImageNet weights only when training
+        model = ResNetCRNNRecognizer(n, m.get("hidden_size", 128),
+                                     pretrained=load_pretrained and m.get("pretrained", True))
     elif _arch(cfg) == "trocr":
         from models.trocr import TrOCRRecognizer        # needs transformers; own tokenizer, so vocab is unused
         return TrOCRRecognizer.from_config(m, load_weights=load_pretrained)   # False: weights from our checkpoint

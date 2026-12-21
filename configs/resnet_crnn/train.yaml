@@ -1,0 +1,32 @@
+# ResNet-18 (ImageNet) + BiLSTM + CTC (teammate model from branch `feature/khmer-ocr-resnet18-ctc`;
+# models/resnet_crnn.py, reconstructed from their README). Same data, trainer, augmentation and evaluation as A1.
+#   python scripts/train.py --config configs/resnet_crnn/train.yaml
+name: resnet_crnn
+seed: 42
+data:
+  lines: configs/data/lines_v2.yaml
+  unit: grapheme
+  img_h: 64                 # height 64 beat 48 in the teammate's runs
+  img_w: 1464               # A1's 1100 scaled to height 64; 366 CTC time steps
+  max_label_len: 275        # A1's length cap, so it sees exactly the same lines
+  augment: true
+  # limit: 200
+model:
+  arch: resnet_crnn
+  hidden_size: 128
+  pretrained: true          # ImageNet ResNet-18 (downloaded once by torchvision)
+  backbone_lr: 0.0005       # head uses train.lr
+train:
+  epochs: 60
+  batch_size: 16
+  lr: 0.002
+  weight_decay: 0.01
+  warmup_epochs: 3
+  restart_epochs: 57        # one cosine cycle after warmup (the original used OneCycle)
+  restart_mult: 1
+  min_lr: 0.000001
+  grad_clip: 5.0
+  amp: true
+  num_workers: 4
+  deterministic: false
+out_dir: experiments/resnet_crnn
