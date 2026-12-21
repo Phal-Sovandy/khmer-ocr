@@ -1,4 +1,23 @@
-# Khmer Handwritten OCR (team project)
+<div align="center">
+
+<img src="docs/logo.png" alt="ខ្មែរ (Khmer) in handwritten ASCII art with a text selection" width="400">
+
+<h1>Khmer Handwritten OCR</h1>
+
+<p><em>Handwritten Khmer text-line recognition: five models, one shared pipeline</em></p>
+
+<p>
+  <img src="https://img.shields.io/badge/models-5-ff4a1c" alt="Models: 5">
+  <img src="https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white" alt="Python 3.11">
+  <img src="https://img.shields.io/badge/PyTorch-2.1%2B-EE4C2C?logo=pytorch&logoColor=white" alt="PyTorch 2.1+">
+  <img src="https://img.shields.io/badge/torchvision-0.16%2B-EE4C2C?logo=pytorch&logoColor=white" alt="torchvision 0.16+">
+  <img src="https://img.shields.io/badge/Transformers-4.46%2B-FFD21E?logo=huggingface&logoColor=black" alt="Transformers 4.46+">
+  <img src="https://img.shields.io/badge/Datasets-Hugging%20Face-FFD21E?logo=huggingface&logoColor=black" alt="Hugging Face Datasets">
+  <img src="https://img.shields.io/badge/OpenCV-4.x-5C3EE8?logo=opencv&logoColor=white" alt="OpenCV 4.x">
+  <img src="https://img.shields.io/badge/loss-CTC%20%7C%20seq2seq-141414" alt="Loss: CTC and seq2seq">
+</p>
+
+</div>
 
 Khmer handwritten text-line recognition. Each team member builds one recognition model; all models share one data
 pipeline, trainer and evaluation, so their results are directly comparable. An optional DBNet++ detector for
@@ -144,7 +163,7 @@ machine; contrastive and detection have not been run yet.
 
 Diagrams: block height shows the feature-map height, the label under each block is its output shape (C × H × W, or
 steps × features once the line is a sequence), and vermilion marks the part that reads the whole line in context.
-Regenerate them with `python docs/architectures/draw_architectures.py`.
+Regenerate them with `python docs/architectures/draw_architectures.py` (and the logo with `draw_logo.py`).
 
 ### SVTR (Phal Sovandy)
 
@@ -324,7 +343,7 @@ Run every command from the repo root.
     detection/ pipeline/  parked (full-page OCR)
     notebooks/            test_samples.ipynb (predictions on dataset images) · eda.ipynb · test_data.ipynb
     tests/                python tests/<file>.py
-    docs/                 project proposal · architectures/ (diagrams + draw_architectures.py)
+    docs/                 project proposal · architectures/ (diagrams + draw_architectures.py, draw_logo.py) · logo.png/.txt
     data/                 raw/ (downloaded datasets) · built/ (generated)      — not in Git
     experiments/          experiments/<model>/<run>[_s<seed>]/                — not in Git
     reports/              results tables, plots, error reports                — not in Git
