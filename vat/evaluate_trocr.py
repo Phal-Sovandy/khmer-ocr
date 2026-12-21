@@ -8,7 +8,7 @@ from pathlib import Path
 
 import torch
 
-from trocr_common import (LineDataset, collate, load_config, load_model, load_split,
+from vat.trocr_common import (LineDataset, collate, load_config, load_model, load_split,
                           score, set_generation)
 
 
