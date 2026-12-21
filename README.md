@@ -22,6 +22,7 @@ Status key: **Done** = verified by running it. **Written** = code exists, not ye
 | 4 | Efficiency benchmark (params, FLOPs, latency, memory, size) | `evaluation/benchmark.py` | Written |
 | 4 | Results table (2x3 grid, RQ1-RQ4, ablations), plots, HTML error report | `evaluation/aggregate_results.py`, `evaluation/visualization.py` | Written |
 | 4 | Multi-seed orchestrator | `scripts/run_experiments.py` | Written (dry run checked) |
+| ref | **TrOCR** reference: pretrained `microsoft/trocr-base-handwritten` fine-tuned on the same data, same trainer/evaluation | `models/trocr.py`, `configs/trocr/train.yaml` | Written |
 
 Tests for everything written: `tests/test_wavenet_shapes.py`, `tests/test_contrastive.py`,
 `tests/test_contrastive_data.py`, `tests/test_evaluation.py` (none run yet with torch).
@@ -196,6 +197,7 @@ Run every command from the repo root.
       A1/ A2/             from scratch (train.yaml)
       B1/ B2/ C1/ C2/     contrastive pretraining (pretrain.yaml) + CTC fine-tuning (finetune.yaml)
       ablations/          shortlisted ablations (run by run_experiments.py); optional/ = the rest
+      trocr/              TrOCR reference model (train.yaml): python scripts/train.py --config configs/trocr/train.yaml
       data/               data recipes: lines_v2.yaml (recognition data), data_v1.yaml (HF build), synth_v1.yaml
       detection/ legacy/  parked DBNet++ config, old TSV config
     scripts/              entry points
@@ -206,8 +208,9 @@ Run every command from the repo root.
       ocr/  legacy/       parked full-page OCR tools, old TSV scripts
     khmer_data/           preprocessing, datasets, augmentation, line_sources (combines data sources at load time)
     models/               svtr.py (frozen A1) · wavenet_svtr.py · convolution_blocks.py · contrastive_encoder.py · factory.py
+                          trocr.py (TrOCR reference: own tokenizer, loss and decoding instead of CTC; needs transformers)
     losses/               contrastive_loss.py (NT-Xent, same-id masking, SupCon)
-    training/             trainer.py (CTC) · pretrain.py · pretrain_character.py · pretrain_textline.py (python -m training.…)
+    training/             trainer.py (CTC; seq2seq models such as TrOCR use their own loss) · pretrain.py · pretrain_character.py · pretrain_textline.py (python -m training.…)
     evaluation/           metrics · benchmark · aggregate_results · visualization (python -m evaluation.…)
     detection/ pipeline/  parked (full-page OCR)
     notebooks/            test_samples.ipynb (predictions on dataset images) · eda.ipynb

@@ -16,7 +16,7 @@ class Recognizer:
         self.device = device or get_device()
         cfg = yaml.safe_load(open(os.path.join(exp_dir, "config.yaml")))
         self.vocab = Vocab.load(os.path.join(exp_dir, "vocab.json"))
-        self.model = build_model(cfg, self.vocab)
+        self.model = build_model(cfg, self.vocab, load_pretrained=False)   # weights come from the checkpoint
         self.model.load_state_dict(torch.load(os.path.join(exp_dir, ckpt), map_location="cpu")["model"])
         self.model.to(self.device).eval()
         self.h, self.w, self.bs = cfg["data"]["img_h"], cfg["data"]["img_w"], batch_size
@@ -28,6 +28,10 @@ class Recognizer:
         for i in range(0, len(crops), self.bs):
             x = torch.stack([image_to_tensor(Image.fromarray(c).convert("RGB"), self.h, self.w)
                              for c in crops[i:i + self.bs]]).to(self.device)
+            if getattr(self.model, "seq2seq", False):           # TrOCR: own decoding
+                texts, confs = self.model.decode(x, return_conf=True)
+                out += list(zip(texts, confs))
+                continue
             conf, idx = self.model(x).float().softmax(-1).max(-1)
             for ids, cf in zip(idx.cpu(), conf.cpu()):
                 nb = ids != 0

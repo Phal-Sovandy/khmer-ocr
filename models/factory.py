@@ -1,7 +1,7 @@
 """Model construction shared by training, evaluation, pretraining and the OCR pipeline.
 
 Config keys (cfg["model"]):
-    arch:            svtr (A1, default) | wavenet_svtr (A2)
+    arch:            svtr (A1, default) | wavenet_svtr (A2) | trocr (reference model, models/trocr.py)
     variant:         tiny | small            (svtr only)
     drop_path_rate:  float
     wavenet:         dict of WaveNet-SVTR options (see models/wavenet_svtr.py)
@@ -9,6 +9,7 @@ Config keys (cfg["model"]):
 
 Encoder interface (both architectures): model.encoder(img) -> (B, T, out_dim), with
 model.encoder.out_dim. Contrastive pretraining trains only the encoder and transfers it here.
+TrOCR is not CTC (model.seq2seq = True: it has its own loss/decode) and has no such encoder interface.
 """
 import torch
 import torch.nn.functional as F
@@ -33,6 +34,9 @@ def build_model(cfg, vocab, img_size=None, load_pretrained=True):
     elif _arch(cfg) == "wavenet_svtr":
         from models.wavenet_svtr import build_wavenet_svtr
         model = build_wavenet_svtr(m, img_size, n)
+    elif _arch(cfg) == "trocr":
+        from models.trocr import TrOCRRecognizer        # needs transformers; own tokenizer, so vocab is unused
+        return TrOCRRecognizer.from_config(m, load_weights=load_pretrained)   # False: weights from our checkpoint
     else:
         raise ValueError(f"unknown model.arch: {_arch(cfg)}")
     if load_pretrained and m.get("init_from"):

@@ -1,0 +1,34 @@
+# TrOCR: pretrained microsoft/trocr-base-handwritten fine-tuned on our data (reference model, not part of A/B/C).
+# Same data, trainer, checkpoints and evaluation as A1; only the model differs (models/trocr.py).
+#   python scripts/train.py --config configs/trocr/train.yaml
+#   python scripts/evaluate.py --exp experiments/trocr/trocr_base_ft --split val
+name: trocr_base_ft
+seed: 42
+data:
+  lines: configs/data/lines_v2.yaml   # same line sources as every other experiment
+  unit: grapheme            # CER is measured over graphemes, as for A1
+  img_h: 384                # TrOCR's ViT input size (lines are resized into 384 x 384)
+  img_w: 384
+  max_label_len: 275        # A1's CTC cap (its img_w 1100 // 4), so TrOCR sees exactly the same lines
+  augment: true             # training split only (khmer_data/augmentation.py)
+  # limit: 200              # smoke test
+model:
+  arch: trocr
+  pretrained: microsoft/trocr-base-handwritten
+  max_target_length: 510    # decoder tokens; our longest line is ~490 tokens (~5.6 tokens per grapheme)
+  num_beams: 1              # greedy decoding
+  gradient_checkpointing: false   # true if the GPU runs out of memory
+train:
+  epochs: 20
+  batch_size: 8
+  lr: 0.00005               # fine-tuning a pretrained model: much lower than A1
+  weight_decay: 0.01
+  warmup_epochs: 1
+  restart_epochs: 19        # one cosine cycle after warmup (no restarts)
+  restart_mult: 1
+  min_lr: 0.000001
+  grad_clip: 1.0
+  amp: true                 # bf16 mixed precision on CUDA
+  num_workers: 4
+  deterministic: false
+out_dir: experiments/trocr  # run dir = experiments/trocr/<name>

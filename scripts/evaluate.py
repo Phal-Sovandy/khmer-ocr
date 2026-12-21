@@ -89,11 +89,19 @@ def sample_cer(pred, ref, unit):
 
 @torch.no_grad()
 def predict(model, loader, device):
-    """Greedy CTC decoding over a loader. Returns (preds, refs, mean CTC loss)."""
+    """Greedy CTC decoding over a loader. Returns (preds, refs, mean CTC loss).
+    Seq2seq models (TrOCR) decode with their own decode() and report their own (cross-entropy) loss."""
     ctc = nn.CTCLoss(blank=0, zero_infinity=True)     # same as training/trainer.py
     preds, refs, tot, n = [], [], 0.0, 0
     vocab = loader.dataset.vocab
     for imgs, tgts, tlens, texts in loader:
+        if getattr(model, "seq2seq", False):
+            imgs = imgs.to(device)
+            tot += model.loss(imgs, texts).item() * imgs.size(0)
+            n += imgs.size(0)
+            preds += model.decode(imgs)
+            refs += texts
+            continue
         logits = model(imgs.to(device)).float()
         lp = logits.log_softmax(-1).transpose(0, 1)
         ilens = torch.full((lp.size(1),), lp.size(0), dtype=torch.long)
@@ -138,7 +146,7 @@ def evaluate_run(exp_dir, ckpt="best.pt", split="test", batch_size=64, device=No
            "ckpt_epoch": (ck or {}).get("epoch"), "ckpt_val_cer": (ck or {}).get("best_cer"),
            "cer": m["cer"], "wer": m["wer"], "exact_acc": m["exact_acc"], "loss": loss,
            "n": len(refs), "by_source": by_source, "unit": vocab.unit, "vocab_size": len(vocab),
-           **oov_stats(refs, vocab),
+           **({} if getattr(model, "seq2seq", False) else oov_stats(refs, vocab)),
            "arch": cfg["model"].get("arch", "svtr"), "seed": cfg.get("seed"),
            "init_from": cfg["model"].get("init_from"), "data": hf_path or d.get("lines") or d.get("hf_path"),
            "limit": limit, "device": str(device), "sec": sec,
@@ -159,8 +167,9 @@ def evaluate_run(exp_dir, ckpt="best.pt", split="test", batch_size=64, device=No
     if not quiet:
         print(f"{exp_dir} [{split}, {ckpt}, epoch {res['ckpt_epoch']}] n={res['n']} "
               f"CER={res['cer']:.4f} exact={res['exact_acc']:.4f} WER={res['wer']:.4f} (indicative) "
-              f"loss={loss:.4f} | OOV units {res['oov_units']}/{res['ref_units']} "
-              f"-> CER lower bound {res['oov_cer_lower_bound']:.4f} | {sec:.1f}s on {device}")
+              f"loss={loss:.4f} | " + (f"OOV units {res['oov_units']}/{res['ref_units']} "
+              f"-> CER lower bound {res['oov_cer_lower_bound']:.4f} | " if "oov_units" in res else "")
+              + f"{sec:.1f}s on {device}")
         for s, v in by_source.items():
             print(f"  {s:45s} n={v['n']:5d} CER={v['cer']:.4f} exact={v['exact_acc']:.4f}")
         print(f"  wrote {rp} and {pp}")
