@@ -1,0 +1,1 @@
+{"height": 64, "aug_level": "mild", "epochs": 60, "lr": 0.002, "arch": "resnet", "pretrained": true, "extra": "D:\\uni\\school\\y4\\computer_vison\\project\\hf_khmer", "extra_splits": ["train", "val"]}

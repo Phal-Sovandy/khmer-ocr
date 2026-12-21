@@ -1,0 +1,11 @@
+# --- Course dataset and derived data: course rules say do NOT redistribute/upload ---
+khmer_hw_ocr_v1.0*/
+hf_khmer/
+lay_khmer/
+Khmer-Handwritten-Dataset
+
+# --- Python / editor ---
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.vscode/

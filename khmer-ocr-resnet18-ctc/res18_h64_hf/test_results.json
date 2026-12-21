@@ -1,0 +1,11 @@
+{
+  "CER": 0.15681912970943973,
+  "WER_whitespace": 0.8188824662813102,
+  "n": 217,
+  "CER_khmer": 0.15681594833637513,
+  "n_khmer": 215,
+  "CER_mixed": 0.15714285714285714,
+  "n_mixed": 2,
+  "CER_legibility_clear": 0.16514806378132119,
+  "CER_legibility_partly unclear": 0.10792741165234002
+}
