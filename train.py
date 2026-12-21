@@ -1,6 +1,5 @@
 import argparse
 import os
-import shutil
 
 import torch
 import yaml
@@ -24,17 +23,26 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
     ap.add_argument("--resume", default=None)
+    ap.add_argument("--data-root", default=None, help="Override data.root from the config")
     args = ap.parse_args()
     cfg = yaml.safe_load(open(args.config))
+    if args.data_root:
+        cfg["data"]["root"] = os.path.abspath(args.data_root)
     set_seed(cfg["seed"], cfg["train"]["deterministic"])
 
     out = os.path.join(cfg["out_dir"], cfg["name"])
     os.makedirs(out, exist_ok=True)
-    shutil.copy(args.config, os.path.join(out, "config.yaml"))   # automatic config record
+    with open(os.path.join(out, "config.yaml"), "w", encoding="utf-8") as f:
+        yaml.safe_dump(cfg, f, sort_keys=False, allow_unicode=True)
 
     d = cfg["data"]
-    tr, va, te = read_list(d["train_list"]), read_list(d["val_list"]), read_list(d["test_list"])
-    check_split_leakage(train=tr, val=va, test=te)
+    tr = read_list(d["train_list"], image_prefix="train", root=d["root"])
+    va = read_list(d["val_list"], image_prefix="val", root=d["root"])
+    if d.get("check_text_leakage", True):
+        te = read_list(d["test_list"], image_prefix="test", root=d["root"])
+        check_split_leakage(train=tr, val=va, test=te)
+    else:
+        check_split_leakage(check_text=False, train=tr, val=va)
 
     vp = os.path.join(out, "vocab.json")
     if os.path.exists(vp):
