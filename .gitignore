@@ -1,5 +1,6 @@
 # data: data/raw (some datasets are course-only: never commit or upload) and data/built
-data/
+# top-level data folder only (a bare "data/" would also hide configs/data/ and scripts/data/)
+/data/
 khmer_hw_ocr_*/
 
 # generated runs and reports

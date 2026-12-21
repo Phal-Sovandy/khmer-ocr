@@ -1,0 +1,31 @@
+# Recognition data v2: sources combined at load time by khmer_data/line_sources.py.
+# Every experiment config points here (data.lines), so all experiments use identical data.
+# Changing this file changes the data: do it before the comparative experiments, never between them.
+version: lines_v2
+max_graphemes: 200          # also capped at img_w // 4 (= CTC time steps); longer lines are dropped and counted
+
+sources:
+  # v1: SoyVitou/khmer-handwritten-dataset-4.2k + Thareah/khmer-handwriting, built and split (by text hash)
+  # by scripts/data/build_dataset.py. Its splits are kept as they are.
+  - name: hf_v1
+    type: hf_splits
+    path: data/built/khmer_lines_v1/splits
+
+  # CADT CV-course gold set: both annotators agreed on every label; split by WRITER (kept as is).
+  # Course-only data: never commit or upload it (it is in .gitignore).
+  - name: cadt_gold
+    type: split_folders
+    path: data/raw/khmer_hw_ocr_v1.0_gold
+
+  # github.com/LaySopanha/Khmer-Handwritten-Dataset (CC BY 4.0), Git LFS: clone into data/raw/ and run
+  # `git lfs pull`. 3,915 crops, mostly single WORDS (median 8 graphemes, max 36), not full lines.
+  # No predefined split: split here by PAGE, so crops of one page never end up in two splits.
+  # Page = file-name prefix: img123_<id>.jpg, IMG_1956_0000.jpg, '2025_10_14 10_28 PM Office Lens (1)_0000.jpg'
+  # -> 176 pages; 80/10/10 by page gives about 3216 / 395 / 304 crops.
+  - name: laysopanha
+    type: csv
+    path: data/raw/Khmer-Handwritten-Dataset
+    csv: labels.csv
+    image_dir: crops
+    group_regex: '^(img\d+|IMG_\d+|.*Office Lens(?: \(\d+\))?)_'
+    split: {val: 0.1, test: 0.1}
