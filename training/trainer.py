@@ -40,6 +40,13 @@ def append_csv(path, rec):
         w.writerow({k: rec.get(k, "") for k in cols})
 
 
+def native_bf16():
+    """True only if the GPU computes bf16 in hardware (compute capability >= 8.0: A100, L4, RTX 30xx+).
+    torch.cuda.is_bf16_supported() also returns True for emulated bf16 (e.g. T4, sm_75), where
+    cuDNN has no bf16 convolution kernels ("unable to find an engine"); those GPUs use fp16."""
+    return torch.cuda.is_available() and torch.cuda.get_device_capability()[0] >= 8
+
+
 def get_device():
     """CUDA if available, else Apple GPU (MPS), else CPU."""
     if torch.cuda.is_available():
@@ -80,7 +87,7 @@ class Trainer:
         self.amp_dtype, self.scaler = None, None
         if device.type == "cuda" and t.get("amp", True):
             bf16 = t.get("amp_dtype", "auto") == "bf16" or (
-                t.get("amp_dtype", "auto") == "auto" and torch.cuda.is_bf16_supported())
+                t.get("amp_dtype", "auto") == "auto" and native_bf16())
             self.amp_dtype = torch.bfloat16 if bf16 else torch.float16
             self.scaler = None if bf16 else torch.amp.GradScaler("cuda")
         os.makedirs(out_dir, exist_ok=True)

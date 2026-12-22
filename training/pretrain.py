@@ -64,7 +64,7 @@ from torch.utils.data import DataLoader, Subset
 from losses.contrastive_loss import contrastive_stats, nt_xent
 from models.contrastive_encoder import ContrastiveModel
 from models.factory import build_encoder, load_encoder, save_encoder
-from training.trainer import append_csv, get_device, set_seed
+from training.trainer import append_csv, get_device, native_bf16, set_seed
 
 
 # ----------------------------------------------------------------------------- config / CLI
@@ -138,7 +138,7 @@ def _amp(cfg, device):
     if device.type != "cuda" or not t.get("amp", True):
         return None, None
     want = t.get("amp_dtype", "auto")
-    bf16 = want == "bf16" or (want == "auto" and torch.cuda.is_bf16_supported())
+    bf16 = want == "bf16" or (want == "auto" and native_bf16())
     dtype = torch.bfloat16 if bf16 else torch.float16
     scaler = None if bf16 else torch.amp.GradScaler("cuda")
     return dtype, scaler
