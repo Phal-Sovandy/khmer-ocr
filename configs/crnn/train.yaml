@@ -14,13 +14,13 @@ model:
   arch: crnn
   hidden_size: 256
 train:
-  epochs: 100
+  epochs: 500
   batch_size: 16
   lr: 0.0005
   weight_decay: 0.0001
   warmup_epochs: 2
-  restart_epochs: 14
-  restart_mult: 2
+  restart_epochs: 498      # one cosine cycle after warmup, ends at epoch 500
+  restart_mult: 1
   min_lr: 0.000001
   grad_clip: 5.0
   amp: true

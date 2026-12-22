@@ -64,7 +64,7 @@ from torch.utils.data import DataLoader, Subset
 from losses.contrastive_loss import contrastive_stats, nt_xent
 from models.contrastive_encoder import ContrastiveModel
 from models.factory import build_encoder, load_encoder, save_encoder
-from training.trainer import get_device, set_seed
+from training.trainer import append_csv, get_device, set_seed
 
 
 # ----------------------------------------------------------------------------- config / CLI
@@ -274,6 +274,7 @@ def run_pretraining(cfg, train_ds, resume=None, device=None, sampler=None):
         rec["sec"] = time.time() - t0
         print(json.dumps(rec))
         log.write(json.dumps(rec) + "\n")
+        append_csv(os.path.join(out, "metrics.csv"), rec)
         log.flush()
         torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
                     "scaler": scaler.state_dict() if scaler is not None else None,

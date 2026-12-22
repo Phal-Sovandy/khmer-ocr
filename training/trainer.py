@@ -1,4 +1,5 @@
 import contextlib
+import csv
 import json
 import os
 import random
@@ -9,6 +10,34 @@ import torch
 import torch.nn as nn
 
 from evaluation.metrics import compute_metrics
+
+
+def append_csv(path, rec):
+    """Append one epoch record to a CSV (same numbers as log.jsonl), for Excel / pandas / plotting.
+    A key not seen before (e.g. a monitor that runs every few epochs) adds a column: the file is
+    rewritten once with the wider header, earlier rows left blank there."""
+    cols, rows = None, []
+    if os.path.exists(path) and os.path.getsize(path) > 0:
+        with open(path, newline="", encoding="utf-8") as f:
+            r = csv.DictReader(f)
+            cols = list(r.fieldnames or [])
+            extra = [k for k in rec if k not in cols]
+            if extra:
+                rows = list(r)
+    new = cols is None
+    cols = cols or list(rec)
+    extra = [k for k in rec if k not in cols]
+    if extra:                                        # rewrite with the new columns
+        cols += extra
+        with open(path, "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=cols)
+            w.writeheader()
+            w.writerows(rows)
+    with open(path, "a", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
+        if new:
+            w.writeheader()
+        w.writerow({k: rec.get(k, "") for k in cols})
 
 
 def get_device():
@@ -164,6 +193,7 @@ class Trainer:
             print(json.dumps(rec))
             log.write(json.dumps(rec) + "\n")
             log.flush()
+            append_csv(os.path.join(self.dir, "metrics.csv"), rec)
             if val["cer"] < self.best_cer:           # validation-based selection
                 self.best_cer = val["cer"]
                 self.save("best.pt")

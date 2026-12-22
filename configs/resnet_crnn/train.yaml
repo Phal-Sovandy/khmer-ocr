@@ -17,12 +17,12 @@ model:
   pretrained: true          # ImageNet ResNet-18 (downloaded once by torchvision)
   backbone_lr: 0.0005       # head uses train.lr
 train:
-  epochs: 60
+  epochs: 500
   batch_size: 16
   lr: 0.002
   weight_decay: 0.01
   warmup_epochs: 3
-  restart_epochs: 57        # one cosine cycle after warmup (the original used OneCycle)
+  restart_epochs: 497      # one cosine cycle after warmup, ends at epoch 500
   restart_mult: 1
   min_lr: 0.000001
   grad_clip: 5.0

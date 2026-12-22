@@ -13,13 +13,13 @@ model:
   variant: tiny
   drop_path_rate: 0.1
 train:
-  epochs: 200
+  epochs: 500
   batch_size: 64
   lr: 0.0005
   weight_decay: 0.05
   warmup_epochs: 2
-  restart_epochs: 14       # first cosine cycle length; cycles 14, 28, 56, 112: restarts at epochs 16, 44, 100; the 4th cycle is cut at epoch 200
-  restart_mult: 2          # each cycle is this many times longer than the previous
+  restart_epochs: 498      # one cosine cycle after warmup, ends at epoch 500
+  restart_mult: 1
   min_lr: 0.000001
   grad_clip: 5.0
   amp: true               # bf16 mixed precision on CUDA (CTC loss stays float32)
