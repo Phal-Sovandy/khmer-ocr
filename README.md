@@ -139,6 +139,25 @@ the recipe before the comparative runs, never between them.
 - **Training on Kaggle:** `notebooks/kaggle_train.ipynb` (set `RUN`, then Save & Run All; it stops before Kaggle's 12 h
   limit and continues in the next version). Step-by-step guide: `notebooks/kaggle_training_instructions.pdf`.
 
+### Try a model in the browser (demo)
+
+A local test page: upload one text-line image, pick a trained model, read the predicted text.
+
+![Demo flow: the browser uploads an image; the server reads it, resizes it to the model's height, pads it to the model's width, runs the model, decodes the text and sends it back](docs/architectures/demo.png)
+
+    pip install fastapi "uvicorn[standard]" python-multipart     # once (optional packages in requirements.txt)
+    python demo/app.py                                           # open http://127.0.0.1:8000
+
+- The model list is every run under `experiments/` that has a `config.yaml` and a checkpoint (`best.pt`, else
+  `last.pt`), with its best val CER. Pick one model, or **all models** to compare them side by side.
+- It shows the text, the confidence (CTC models), the time and the checkpoint epoch, plus **what the model saw**: the
+  image after `image_to_tensor`, the same preprocessing as training and evaluation.
+- Upload, drag and drop, or paste (Ctrl+V). Use **one cropped line**: a whole page or a very wide image is squeezed to
+  the model's input width (the page warns you).
+- Options: `--port 8080`, `--device cpu`. API docs at `/docs`. It runs on this computer only (`127.0.0.1`).
+- Trying it while a model is training works: a run's `best.pt` is read the first time you pick it; restart the demo
+  to load a newer checkpoint.
+
 ### Adding or changing your model
 
 1. Put the network in `models/<model>.py`. A CTC model maps `(B, 3, img_h, img_w)` images in [-1, 1] to logits
@@ -345,9 +364,10 @@ Run every command from the repo root.
                           pretrain_character.py · pretrain_textline.py (python -m training.…)
     evaluation/           metrics · benchmark · aggregate_results · visualization (python -m evaluation.…)
     detection/ pipeline/  parked (full-page OCR)
+    demo/                 local test page: app.py (FastAPI server) · index.html (python demo/app.py)
     notebooks/            test_samples.ipynb (predictions on dataset images) · eda.ipynb · test_data.ipynb
     tests/                python tests/<file>.py
-    docs/                 project proposal · architectures/ (diagrams + draw_architectures.py, draw_logo.py) · logo.png/.txt
+    docs/                 project proposal · architectures/ (diagrams + draw_architectures.py, draw_demo.py, draw_logo.py) · logo.png/.txt
     data/                 raw/ (downloaded datasets) · built/ (generated)      — not in Git
     experiments/          experiments/<model>/<run>[_s<seed>]/                — not in Git
     reports/              results tables, plots, error reports                — not in Git
