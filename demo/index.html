@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Khmer OCR – model test</title>
+<link rel="icon" href="/logo.png">
+<style>
+  :root {
+    --bg: #fafaf8; --card: #ffffff; --line: #e6e6e3; --ink: #141414; --muted: #6b6b66;
+    --accent: #ff4a1c; --ok: #1f7a4d; --warn: #a15c00;
+    --khmer: "Khmer OS Siemreap", "Khmer OS", "Khmer UI", "Leelawadee UI", "Noto Sans Khmer", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); min-height: 100vh;
+         display: flex; flex-direction: column;
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1000px; width: 100%; margin: 0 auto; padding: 32px 20px 64px; flex: 1; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+
+  #drop { border: 2px dashed var(--line); border-radius: 10px; padding: 28px; text-align: center;
+          color: var(--muted); cursor: pointer; transition: border-color .15s, background .15s; }
+  #drop.over { border-color: var(--accent); background: #fff6f3; }
+  #drop img { max-width: 100%; max-height: 220px; display: block; margin: 0 auto; }
+  #drop .hint { font-size: 13px; margin-top: 8px; }
+
+  label { font-weight: 600; font-size: 13px; }
+  select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px;
+           background: #fff; min-width: 320px; flex: 1; }
+  button { font: inherit; font-weight: 600; padding: 9px 18px; border: 0; border-radius: 8px;
+           background: var(--ink); color: #fff; cursor: pointer; }
+  button:disabled { opacity: .4; cursor: default; }
+  .controls { margin-top: 16px; }
+
+  #results { margin-top: 20px; display: grid; gap: 12px; }
+  .res { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .res .head { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); }
+  .res .name { font-weight: 600; color: var(--ink); }
+  .res .text { font-family: var(--khmer); font-size: 26px; line-height: 1.9; margin: 6px 0 4px;
+               word-break: break-word; }
+  .res .text.empty { color: var(--muted); font-size: 15px; font-style: italic; }
+  .res .meta { font-size: 12px; color: var(--muted); display: flex; gap: 14px; flex-wrap: wrap; }
+  .res .bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; margin-top: 8px; }
+  .res .bar i { display: block; height: 100%; background: var(--ok); }
+  .res .err { color: #b3261e; font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+  .res .warn { color: var(--warn); font-size: 12px; }
+  .res details { margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .res details img { display: block; max-width: 100%; margin-top: 6px; border: 1px solid var(--line);
+                     image-rendering: pixelated; }
+  .copy { background: none; color: var(--muted); padding: 0; font-weight: 400; font-size: 12px; }
+  .copy:hover { color: var(--ink); }
+  .status { color: var(--muted); font-size: 13px; }
+
+  header.top { background: #fff; border-bottom: 1px solid var(--line); padding: 28px 20px; }
+  header.top .inner { max-width: 960px; margin: 0 auto; display: flex; gap: 26px; align-items: center; }
+  header.top .logo { width: 140px; height: 140px; flex: none; border-radius: 10px; }
+  header.top h1 { font-size: 24px; margin: 0 0 4px; }
+  header.top .desc { color: var(--muted); font-size: 14px; margin: 0 0 10px; max-width: 640px; }
+  .repo { color: var(--ink); font-size: 13px; font-weight: 600; text-decoration: none;
+          display: inline-flex; align-items: center; gap: 6px; }
+  .repo:hover, .member:hover .who { color: var(--accent); }
+  .repo svg { width: 16px; height: 16px; fill: currentColor; }
+
+  .team { max-width: 960px; margin: 22px auto 0; display: grid; gap: 10px;
+          grid-template-columns: repeat(5, 1fr); }
+  @media (max-width: 900px) { .team { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 560px) { .team { grid-template-columns: repeat(2, 1fr); } }
+  .member { display: flex; gap: 10px; align-items: center; text-decoration: none; color: var(--ink);
+            border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; background: var(--bg); min-width: 0;
+            transition: border-color .15s; }
+  .member:hover { border-color: var(--accent); }
+  .member img { width: 34px; height: 34px; border-radius: 50%; flex: none; background: var(--line); }
+  .member > span { min-width: 0; line-height: 1.3; }
+  .member .who, .member .gh { display: block; overflow-wrap: break-word; }
+  .member .who { font-size: 13px; font-weight: 600; }
+  .member .gh { font-size: 12px; color: var(--muted); }
+
+  footer { border-top: 1px solid var(--line); padding: 20px; color: var(--muted); font-size: 12px; text-align: center; }
+  footer p { margin: 2px 0; }
+  .badge { display: inline-block; background: #fff6f3; color: var(--accent); border: 1px solid #ffd2c4;
+           border-radius: 999px; padding: 1px 9px; font-weight: 600; margin-right: 6px; }
+  @media (max-width: 600px) { header.top .inner { flex-direction: column; text-align: center; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="inner">
+    <img class="logo" src="/logo.png" alt="Khmer OCR logo: ខ្មែរ in handwritten ASCII art">
+    <div>
+      <h1>Khmer Handwritten OCR</h1>
+      <p class="desc">Handwritten Khmer text-line recognition: five models, one shared pipeline.
+        SVTR (with its WaveNet-SVTR variant), CRNN, CNN-BiLSTM, ResNet-18 CRNN and TrOCR, trained and compared on the same data.</p>
+      <a class="repo" href="https://github.com/Phal-Sovandy/khmer-ocr" target="_blank" rel="noopener">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        github.com/Phal-Sovandy/khmer-ocr
+      </a>
+    </div>
+  </div>
+  <div class="team">
+    <a class="member" href="https://github.com/Phal-Sovandy" target="_blank" rel="noopener">
+      <img src="https://github.com/Phal-Sovandy.png?size=68" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+      <span><span class="who" title="Phal Sovandy">Phal Sovandy</span><span class="gh">@Phal-Sovandy</span></span>
+    </a>
+    <a class="member" href="https://github.com/monotai" target="_blank" rel="noopener">
+      <img src="https://github.com/monotai.png?size=68" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+      <span><span class="who" title="Vann Vat">Vann Vat</span><span class="gh">@monotai</span></span>
+    </a>
+    <a class="member" href="https://github.com/araeht" target="_blank" rel="noopener">
+      <img src="https://github.com/araeht.png?size=68" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+      <span><span class="who" title="Mony Meakputsoktheara">Mony Meakputsoktheara</span><span class="gh">@araeht</span></span>
+    </a>
+    <a class="member" href="https://github.com/CPS168" target="_blank" rel="noopener">
+      <img src="https://github.com/CPS168.png?size=68" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+      <span><span class="who" title="Chim Panhaprasith">Chim Panhaprasith</span><span class="gh">@CPS168</span></span>
+    </a>
+    <a class="member" href="https://github.com/Hangcheavchhi" target="_blank" rel="noopener">
+      <img src="https://github.com/Hangcheavchhi.png?size=68" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+      <span><span class="who" title="Chhi Hangcheav">Chhi Hangcheav</span><span class="gh">@Hangcheavchhi</span></span>
+    </a>
+  </div>
+</header>
+
+<main>
+  <p class="sub">Upload one cropped line of handwriting, choose a trained model, read the prediction.</p>
+
+  <div class="card">
+    <div id="drop" tabindex="0">
+      <div id="dropText"><strong>Drop an image here</strong>, click to choose, or paste (Ctrl+V)
+        <div class="hint">One text line works best: the models read a single line, not a whole page.</div></div>
+    </div>
+    <input id="file" type="file" accept="image/*" hidden>
+
+    <div class="row controls">
+      <label for="model">Model</label>
+      <select id="model"><option>Loading models…</option></select>
+      <button id="run" disabled>Recognise</button>
+    </div>
+    <p class="status" id="status"></p>
+  </div>
+
+  <div id="results"></div>
+</main>
+
+<footer>
+  <p><span class="badge">In development</span>A team project for the Computer Vision course at the Cambodia Academy of Digital Technology (CADT).</p>
+  <p>Models are still training, so predictions and scores will change. For testing only: results are not final.</p>
+</footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let blob = null;
+
+const pct = (x) => (x == null ? "–" : (x * 100).toFixed(1) + "%");
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+async function loadModels() {
+  try {
+    const r = await fetch("/models");
+    const { device, models } = await r.json();
+    const sel = $("model");
+    sel.innerHTML = "";
+    if (!models.length) {
+      sel.innerHTML = "<option>No trained runs found in experiments/</option>";
+      return;
+    }
+    for (const m of models) {
+      const kind = m.arch + (m.variant ? " " + m.variant : "");
+      const o = new Option(`${m.id}  ·  ${kind}  ·  best val CER ${pct(m.best_cer)}`, m.id);
+      sel.add(o);
+    }
+    if (models.length > 1) sel.add(new Option(`All ${models.length} models (compare)`, "all"));
+    $("status").textContent = `${models.length} model(s) found · running on ${device}`;
+    refresh();
+  } catch (e) {
+    $("status").textContent = "Could not reach the server. Is python demo/app.py running?";
+  }
+}
+
+function setImage(file) {
+  if (!file || !file.type.startsWith("image/")) return;
+  blob = file;
+  const url = URL.createObjectURL(file);
+  $("dropText").innerHTML = `<img src="${url}" alt="uploaded image"><div class="hint">${esc(file.name || "pasted image")} · click to change</div>`;
+  $("results").innerHTML = "";
+  refresh();
+}
+
+function refresh() {
+  const id = $("model").value;
+  $("run").disabled = !blob || !id || !$("model").options.length || id.startsWith("No ");
+}
+
+async function run() {
+  const id = $("model").value;
+  $("run").disabled = true;
+  $("status").textContent = id === "all" ? "Running every model… (first use loads each one)" : "Recognising… (first use loads the model)";
+  try {
+    const form = new FormData();
+    form.append("image", blob, blob.name || "image.png");
+    form.append("model", id);
+    const r = await fetch("/predict", { method: "POST", body: form });
+    const data = await r.json();
+    if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : r.statusText);
+    render(data.results);
+    $("status").textContent = "";
+  } catch (e) {
+    $("status").textContent = "Error: " + e.message;
+  }
+  refresh();
+}
+
+function render(results) {
+  $("results").innerHTML = results.map((r) => {
+    if (r.error) {
+      return `<div class="res"><div class="head"><span class="name">${esc(r.model)}</span></div>
+              <div class="err">${esc(r.error)}</div></div>`;
+    }
+    const empty = !r.text;
+    const ckpt = `${r.ckpt}${r.epoch != null ? " · epoch " + r.epoch : ""}`;
+    return `<div class="res">
+      <div class="head"><span class="name">${esc(r.model)}</span>
+        ${empty ? "" : `<button class="copy" data-t="${esc(r.text)}">copy</button>`}</div>
+      <div class="text ${empty ? "empty" : ""}" lang="km">${empty ? "(no text predicted)" : esc(r.text)}</div>
+      <div class="meta">
+        <span>${esc(ckpt)}</span>
+        <span>val CER ${pct(r.val_cer)}</span>
+        ${r.confidence != null ? `<span>confidence ${pct(r.confidence)}</span>` : ""}
+        <span>${r.ms} ms</span>
+      </div>
+      ${r.confidence != null ? `<div class="bar"><i style="width:${(r.confidence * 100).toFixed(0)}%"></i></div>` : ""}
+      ${r.squashed ? `<div class="warn">This image is wider than the model's input, so it was squeezed. Crop it into shorter lines for better results.</div>` : ""}
+      <details><summary>What the model saw</summary><img src="${r.input}" alt="model input"></details>
+    </div>`;
+  }).join("");
+}
+
+$("drop").addEventListener("click", () => $("file").click());
+$("drop").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") $("file").click(); });
+$("file").addEventListener("change", (e) => setImage(e.target.files[0]));
+["dragenter", "dragover"].forEach((t) => $("drop").addEventListener(t, (e) => { e.preventDefault(); $("drop").classList.add("over"); }));
+["dragleave", "drop"].forEach((t) => $("drop").addEventListener(t, (e) => { e.preventDefault(); $("drop").classList.remove("over"); }));
+$("drop").addEventListener("drop", (e) => setImage(e.dataTransfer.files[0]));
+document.addEventListener("paste", (e) => {
+  const item = [...e.clipboardData.items].find((i) => i.type.startsWith("image/"));
+  if (item) setImage(item.getAsFile());
+});
+$("model").addEventListener("change", refresh);
+$("run").addEventListener("click", run);
+$("results").addEventListener("click", (e) => {
+  if (e.target.classList.contains("copy")) {
+    navigator.clipboard.writeText(e.target.dataset.t);
+    e.target.textContent = "copied";
+    setTimeout(() => (e.target.textContent = "copy"), 1200);
+  }
+});
+loadModels();
+</script>
+</body>
+</html>
