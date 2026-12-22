@@ -1,0 +1,210 @@
+KHMER OCR: HOW TO TRAIN YOUR ASSIGNED RUNS
+==========================================
+
+Each run takes many hours, so we split the runs across the team: it's the
+only way to finish on time. Please follow these steps
+exactly, so every result is comparable.
+
+Questions: ask in the group chat before changing anything.
+
+
+------------------------------------------------------------
+0. GOLDEN RULES
+------------------------------------------------------------
+- Do NOT edit any file in configs/ or models/. Every run must use the same
+  settings, or the comparison in the paper is invalid.
+- Always use seed 42 (we train each model once).
+- Use a CUDA GPU if you can (Colab, Kaggle, or a lab machine). A Mac or CPU
+  works for small models, but is much slower.
+- The CADT gold set is course-only data: NEVER commit it, upload it, or share
+  it outside the course.
+- Do not run test evaluation more than once per run, and do not tune anything
+  based on test results.
+
+
+------------------------------------------------------------
+TRAINING ON KAGGLE? Skip sections 1-5: import notebooks/kaggle_train.ipynb
+(File -> Import Notebook), choose GPU T4, turn Internet on, add the private
+cadt-gold dataset as input, set RUN in the second cell, then
+Save Version -> Save & Run All. Instructions are at the top of the notebook.
+------------------------------------------------------------
+
+
+------------------------------------------------------------
+1. SETUP (once)
+------------------------------------------------------------
+    git clone https://github.com/Phal-Sovandy/khmer-ocr.git
+    cd khmer-ocr
+    git checkout dev
+    git pull
+
+    conda create -n khmer-ocr python=3.11
+    conda activate khmer-ocr
+    pip install -r requirements.txt
+
+Check the GPU is visible (should print True on a CUDA machine):
+
+    python -c "import torch; print(torch.cuda.is_available())"
+
+
+------------------------------------------------------------
+2. DATA (once)
+------------------------------------------------------------
+All runs use the same four datasets. You need all of them in place.
+
+(a) The two Hugging Face datasets (downloads and builds automatically):
+
+    python scripts/data/build_dataset.py
+
+    -> creates data/built/khmer_lines_v1/
+
+(b) CADT gold set: copy the course release so the folders look like this:
+
+    data/raw/khmer_hw_ocr_v1.0_gold/train/metadata.csv  (+ images)
+    data/raw/khmer_hw_ocr_v1.0_gold/val/metadata.csv    (+ images)
+    data/raw/khmer_hw_ocr_v1.0_gold/test/metadata.csv   (+ images)
+
+(c) LaySopanha dataset (needs git-lfs installed):
+
+    git clone https://github.com/LaySopanha/Khmer-Handwritten-Dataset data/raw/Khmer-Handwritten-Dataset
+    cd data/raw/Khmer-Handwritten-Dataset && git lfs pull && cd ../../..
+
+(d) ONLY if you were given a B run or the SupCon ablation: synthetic data.
+    First check Khmer text shaping works (must print True):
+
+    python -c "from PIL import features; print(features.check('raqm'))"
+
+    If it prints False, stop and tell the group (the images would have broken
+    Khmer). If True:
+
+    python scripts/data/generate_synthetic.py --mode graphemes
+
+    -> creates data/built/synth_graphemes_v1/ (about 150-250 MB).
+    Look at a few images in its samples/ folder: the Khmer should look normal.
+
+
+------------------------------------------------------------
+3. SMOKE TEST (2 minutes, do this first)
+------------------------------------------------------------
+Check everything works before starting a long run. Example for A1:
+
+    python scripts/train.py --config configs/A1/train.yaml --seed 42 --name smoke
+
+Let it finish one epoch (you'll see a line of numbers printed), then press
+Ctrl+C and delete the test folder:
+
+    rm -rf experiments/A1/smoke_s42
+
+
+------------------------------------------------------------
+4. TRAIN YOUR RUN
+------------------------------------------------------------
+Find your run in the table in section 7, then use the matching command.
+
+(a) A full experiment (A1, A2, B1, B2, C1, C2). One command does all the steps:
+    pretraining if needed, training, test evaluation, and speed benchmark.
+
+    python scripts/run_experiments.py --exp A2 --seeds 42 --skip-done
+
+    (replace A2 with your experiment)
+
+(b) One architecture ablation:
+
+    python scripts/train.py --config configs/ablations/arch_nongated.yaml --seed 42
+    python scripts/evaluate.py --exp experiments/ablations/arch/arch_nongated_s42
+
+    (replace arch_nongated with your ablation, in BOTH lines)
+
+(c) The SupCon pretraining ablation (pretrain + fine-tune + evaluation):
+
+    python scripts/run_experiments.py --ablations pretrain --seeds 42 --skip-done
+
+(d) One of the other models (CRNN, CNN-BiLSTM, ResNet-18 CRNN, TrOCR):
+
+    python scripts/train.py --config configs/crnn/train.yaml
+    python scripts/evaluate.py --exp experiments/crnn/crnn
+
+    The others:
+      configs/cnn_bilstm/train.yaml   -> experiments/cnn_bilstm/cnn_bilstm
+      configs/resnet_crnn/train.yaml  -> experiments/resnet_crnn/resnet_crnn
+      configs/trocr/train.yaml        -> experiments/trocr/trocr_base_ft
+    TrOCR is large (334M parameters): it needs a CUDA GPU.
+
+Long runs: keep the machine awake. On Colab/Kaggle, sessions time out, so
+save the experiments/ folder to Google Drive regularly.
+
+
+------------------------------------------------------------
+5. IF TRAINING STOPS (crash, timeout, disconnect)
+------------------------------------------------------------
+Nothing is lost. Resume from the last saved epoch:
+
+    python scripts/train.py --config <same config> --seed 42 --resume <run folder>/last.pt
+
+Example:
+
+    python scripts/train.py --config configs/A2/train.yaml --seed 42 --resume experiments/A2/wavenet_svtr_s42/last.pt
+
+For a full experiment (4a), just run the same run_experiments.py command
+again: --skip-done skips the steps that already finished. (An unfinished
+step starts again from the beginning, so for long steps prefer --resume.)
+
+
+------------------------------------------------------------
+6. WHAT IS NORMAL / WHEN TO WORRY
+------------------------------------------------------------
+Every epoch prints one line, for example:
+    {"epoch": 12, "train_loss": 1.83, "val_cer": 0.64, ... "sec": 95.2}
+
+- val_cer = character error rate on validation. Lower is better (0.30 = 30%).
+- For the first ~10 epochs val_cer stays near 1.0: the model predicts only
+  blanks. This is NORMAL, keep going.
+- train_loss above val_loss is normal (training images are augmented).
+- Total time is about "sec" x 500 epochs (most configs train 500 epochs).
+
+Tell the group if:
+- val_cer is still about 1.0 after epoch 30,
+- the loss shows nan or inf,
+- you get any error you can't fix by resuming.
+
+
+------------------------------------------------------------
+7. ASSIGNMENTS
+------------------------------------------------------------
+Run                          | Command (section) | Run folder to send back                         | Who
+-----------------------------+-------------------+-------------------------------------------------+-----
+A1  SVTR-T                   | 4a  --exp A1      | experiments/A1/svtr_tiny_aug_s42                |
+A2  WaveNet-SVTR             | 4a  --exp A2      | experiments/A2/wavenet_svtr_s42                 |
+B1  SVTR-T + char pretrain   | 4a  --exp B1 (2d) | experiments/B1/ (both folders)                  |
+B2  WaveNet + char pretrain  | 4a  --exp B2 (2d) | experiments/B2/ (both folders)                  |
+C1  SVTR-T + line pretrain   | 4a  --exp C1      | experiments/C1/ (both folders)                  |
+C2  WaveNet + line pretrain  | 4a  --exp C2      | experiments/C2/ (both folders)                  |
+Ablation arch_nongated       | 4b                | experiments/ablations/arch/arch_nongated_s42    |
+Ablation arch_undilated      | 4b                | experiments/ablations/arch/arch_undilated_s42   |
+Ablation arch_attn_local_conv_global | 4b        | experiments/ablations/arch/arch_attn_local_conv_global_s42 |
+Ablation arch_conv_local_attn_global | 4b        | experiments/ablations/arch/arch_conv_local_attn_global_s42 |
+Ablation SupCon (pretrain)   | 4c (2d)           | experiments/ablations/pretrain/char_supcon_s42 + experiments/ablations/finetune/ft_char_supcon_s42 |
+CRNN                         | 4d                | experiments/crnn/crnn                           |
+CNN-BiLSTM                   | 4d                | experiments/cnn_bilstm/cnn_bilstm               |
+ResNet-18 CRNN               | 4d                | experiments/resnet_crnn/resnet_crnn             |
+TrOCR                        | 4d (GPU)          | experiments/trocr/trocr_base_ft                 |
+
+
+------------------------------------------------------------
+8. WHEN YOU'RE DONE: SHARE THE RESULTS
+------------------------------------------------------------
+Zip your WHOLE run folder (from the table above) and put it in the team's shared
+folder (Google Drive is easiest; checkpoints are large). It should contain:
+
+    config.yaml           settings used
+    vocab.json            character list
+    data_report.json      which data was used (lets us check everyone had the same data)
+    log.jsonl, metrics.csv  per-epoch training stats (for graphs)
+    best.pt               best model (chosen on validation)
+    last.pt               final model
+    test_results.json     test-set score
+    test_predictions.tsv  per-line predictions
+
+Please also note: what GPU/machine you used, and roughly how long it took.
+
+Do NOT push the experiments/ folder or any data to GitHub.
