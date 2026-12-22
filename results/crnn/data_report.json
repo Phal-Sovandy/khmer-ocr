@@ -1,0 +1,76 @@
+{
+ "recipe": "configs/data/lines_v2.yaml",
+ "version": "lines_v2",
+ "max_graphemes": 200,
+ "per_split": {
+  "train": 10821,
+  "val": 935,
+  "test": 879
+ },
+ "per_source_per_split": {
+  "train": {
+   "SoyVitou/khmer-handwritten-dataset-4.2k": 3710,
+   "Thareah/khmer-handwriting": 2598,
+   "cadt_gold": 1574,
+   "laysopanha": 2939
+  },
+  "val": {
+   "SoyVitou/khmer-handwritten-dataset-4.2k": 232,
+   "Thareah/khmer-handwriting": 132,
+   "cadt_gold": 193,
+   "laysopanha": 378
+  },
+  "test": {
+   "SoyVitou/khmer-handwritten-dataset-4.2k": 225,
+   "Thareah/khmer-handwriting": 133,
+   "cadt_gold": 217,
+   "laysopanha": 304
+  }
+ },
+ "sources": {
+  "hf_v1": {
+   "rows": {
+    "train": 6371,
+    "val": 364,
+    "test": 358
+   },
+   "dropped": {
+    "empty_label": 0,
+    "label_too_long": 0
+   }
+  },
+  "cadt_gold": {
+   "rows": {
+    "train": 1606,
+    "val": 194,
+    "test": 217
+   },
+   "dropped": {
+    "empty_label": 0,
+    "label_too_long": 0
+   }
+  },
+  "laysopanha": {
+   "rows": {
+    "train": 3216,
+    "val": 395,
+    "test": 304
+   },
+   "dropped": {
+    "empty_label": 0,
+    "label_too_long": 0
+   }
+  }
+ },
+ "dropped": {
+  "empty_label": 0,
+  "label_too_long": 0,
+  "val_text_in_test": 18,
+  "train_text_in_val_or_test": 372
+ },
+ "fingerprint": {
+  "train": "7552fe95e8e22381569e6471e297b620ffede83e",
+  "val": "29e2313646c6aaa113af61a62ecdb87fad9c2fc3",
+  "test": "1aaa168948a1e5f31c8afcb273adf13b38a71646"
+ }
+}
