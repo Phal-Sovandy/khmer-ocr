@@ -53,7 +53,7 @@ Every model uses the same:
 - **data:** `configs/data/lines_v2.yaml` (all sources combined at load time, same splits, same drops);
 - **labels and metric:** NFC-normalized text, CER over Khmer graphemes (`evaluation/metrics.py`);
 - **preprocessing and augmentation:** `khmer_data/recognition_dataset.py`, `khmer_data/augmentation.py`;
-- **training:** `scripts/train.py` + `training/trainer.py` (AdamW, warmup + cosine, bf16 on CUDA, best checkpoint by val CER);
+- **training:** `scripts/train.py` + `training/trainer.py` (AdamW, warmup + one cosine cycle, mixed precision on CUDA, best checkpoint by val CER);
 - **evaluation:** `scripts/evaluate.py` (overall and per data source).
 
 Models only differ in `models/<model>.py` and in their config (`model:` and `train:` settings, input size).
@@ -66,8 +66,9 @@ Models with a different input size keep exactly the same lines through `data.max
     conda create -n khmer-ocr python=3.11 && conda activate khmer-ocr
     pip install -r requirements.txt
 
-Device is picked automatically: CUDA, then Apple GPU (MPS), then CPU. Mixed precision (`train.amp`, bf16, CTC loss in
-float32) is only used on CUDA. TrOCR downloads ~1.3 GB on its first run and ResNet-18 CRNN the ImageNet weights
+Device is picked automatically: CUDA, then Apple GPU (MPS), then CPU. Mixed precision (`train.amp`, CTC loss in
+float32) is only used on CUDA: bf16 on GPUs that compute it in hardware (RTX 30xx and newer, A100, L4), fp16 with loss
+scaling otherwise (e.g. Kaggle's T4); force one with `train.amp_dtype: bf16 | fp16`. TrOCR downloads ~1.3 GB on its first run and ResNet-18 CRNN the ImageNet weights
 (~45 MB); both are cached (Hugging Face cache: `HF_HOME`).
 
 ### Data
@@ -126,7 +127,7 @@ the recipe before the comparative runs, never between them.
 
 `<model>` is `A1` (SVTR-T), `trocr`, `crnn`, `cnn_bilstm` or `resnet_crnn`. Each run writes to
 `experiments/<model>/<name>[_s<seed>]/`: `config.yaml`, `vocab.json`, `data_report.json`, `best.pt` (lowest val CER),
-`last.pt`, `log.jsonl`. `scripts/evaluate.py` writes `<split>_results.json` and `<split>_predictions.tsv`.
+`last.pt`, `log.jsonl` and `metrics.csv` (the same per-epoch numbers, for Excel or pandas). `scripts/evaluate.py` writes `<split>_results.json` and `<split>_predictions.tsv`.
 
 - **Smoke test:** set `data.limit: 200` to train on the first 200 rows of each split, then delete the run folder
   (its `vocab.json` would otherwise be reused by the real run).
@@ -135,6 +136,8 @@ the recipe before the comparative runs, never between them.
 - Speed and size: `python -m evaluation.benchmark --config configs/<model>/train.yaml --device cpu`.
 - Error report: `python -m evaluation.visualization errors --exp <run> --n 30 --out reports/errors_<model>.html`.
 - Quick look at predictions: `notebooks/test_samples.ipynb`.
+- **Training on Kaggle:** `notebooks/kaggle_train.ipynb` (set `RUN`, then Save & Run All; it stops before Kaggle's 12 h
+  limit and continues in the next version). Step-by-step guide: `notebooks/kaggle_training_instructions.pdf`.
 
 ### Adding or changing your model
 
@@ -243,8 +246,9 @@ param count (~4.1M in paper; ours 4.26M with the Khmer vocab), `svtr_small` valu
 **Known limitations and open decisions**
 
 - Line pretraining (C) uses the TRAIN split (+ synthetic lines) only; the textline CLI refuses val/test splits.
-- The cosine-restart schedule (14, 28, 56, 112) is cut at epoch 200, inside the 4th cycle; kept as is for every
-  SVTR experiment, since A1 is frozen with it.
+- Schedule: every CTC model now trains 500 epochs with one cosine cycle after warmup (no restarts). The A1 run
+  reported above (200 epochs, val CER 29.5%) used the earlier cosine-restart schedule and earlier data, so it is not
+  comparable to the 500-epoch runs.
 
 ### TrOCR (Vann Vat)
 
@@ -260,7 +264,7 @@ evaluation call instead of CTC. Lines are resized into 384x384. Fine-tuning: lr 
 ![CRNN architecture](docs/architectures/crnn.png)
 
 VGG-style CNN (height 32 → 1) + 2-layer BiLSTM (256) + CTC, from branch `crnn`; the layers are unchanged.
-Input 32x1100 (T = 275). Training settings from the member's config: lr 5e-4, batch 16, 100 epochs.
+Input 32x1100 (T = 275). Training settings from the member's config: lr 5e-4, batch 16; 500 epochs like every CTC model.
 
 ### CNN-BiLSTM (Chim Panhaprasith)
 
@@ -268,7 +272,7 @@ Input 32x1100 (T = 275). Training settings from the member's config: lr 5e-4, ba
 
 CNN (conv-BN-ReLU) → flatten height → linear projection → 2-layer BiLSTM (256) → CTC, ported unchanged from the
 member's notebook (branch `feature/cnn-bilstm-ctc`); the model converts our RGB input to grayscale as the original did.
-Input 64x1464 (T = 366). Training settings from the notebook: lr 1e-3, weight decay 0.01, batch 16.
+Input 64x1464 (T = 366). Training settings from the notebook: lr 1e-3, weight decay 0.01, batch 16; 500 epochs.
 
 ### ResNet-18 CRNN (Chhi Hangcheav)
 
@@ -278,7 +282,7 @@ ImageNet ResNet-18 (stem + layer1-3, grayscale first layer, stride (2,1) in laye
 3.6M parameters with the member's 168-class vocabulary (4.1M with ours). **Reconstructed from the method section of the member's README**: the branch
 `feature/khmer-ocr-resnet18-ctc` contains only an older script without the ResNet code, so check `models/resnet_crnn.py`
 against the member's real code. Input 64x1464 (T = 366). Training settings from the README: head lr 2e-3, backbone
-lr 5e-4 (`model.backbone_lr`), batch 16, 60 epochs.
+lr 5e-4 (`model.backbone_lr`), batch 16; 500 epochs.
 
 **Note for all ported models:** the architectures are the members' own; data, label unit (graphemes instead of code
 points), preprocessing, augmentation and the learning-rate schedule now come from the shared pipeline, so numbers

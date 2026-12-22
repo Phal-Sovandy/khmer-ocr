@@ -74,10 +74,10 @@ class PathPen:
         self._add(Path.CLOSEPOLY, (0, 0))
 
 
-def word_path(font_file):
+def word_path(font_file, text=WORD):
     font = hb.Font(hb.Face(hb.Blob.from_file_path(font_file)))
     buf = hb.Buffer()
-    buf.add_str(WORD)
+    buf.add_str(text)
     buf.guess_segment_properties()
     hb.shape(font, buf)
     verts, codes, x = [], [], 0
