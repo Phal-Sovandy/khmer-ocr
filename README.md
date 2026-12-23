@@ -25,26 +25,49 @@ full-page OCR is parked (`detection/`, `pipeline/`).
 
 ## Team and models
 
-| Member | GitHub | Model | Type | Code | Config | Status (21 December 2026) |
+| Member | GitHub | Model | Type | Code | Config | Status (23 December 2026) |
 | --- | --- | --- | --- | --- | --- | --- |
-| Phal Sovandy | Phal-Sovandy | **SVTR-T** (+ WaveNet-SVTR and contrastive pretraining, see [SVTR](#svtr-phal-sovandy)) | vision transformer, CTC | `models/svtr.py` | `configs/A1/train.yaml` | Trained 200 epochs, best val CER 29.5% (test eval pending) |
-| Vann Vat | monotai | **TrOCR** (pretrained `microsoft/trocr-base-handwritten`, fine-tuned) | ViT encoder + Transformer decoder | `models/trocr.py` | `configs/trocr/train.yaml` | Tested with a tiny model; real weights not yet run |
-| Mony Meakputsoktheara | araeht | **CRNN** | VGG-style CNN + BiLSTM, CTC | `models/crnn.py` | `configs/crnn/train.yaml` | Smoke-tested (tests + 1 epoch on real data) |
-| Chim Panhaprasith | CPS168 | **CNN-BiLSTM** | CNN + projection + BiLSTM, CTC | `models/cnn_bilstm.py` | `configs/cnn_bilstm/train.yaml` | Smoke-tested (tests + 1 epoch on real data) |
-| Chhi Hangcheav | Hangcheavchhi | **ResNet-18 CRNN** | ImageNet ResNet-18 + BiLSTM, CTC | `models/resnet_crnn.py` | `configs/resnet_crnn/train.yaml` | Smoke-tested; code reconstructed from the member's README (see [notes](#resnet-18-crnn-chhi-hangcheav)) |
+| Phal Sovandy | Phal-Sovandy | **SVTR-T** (+ WaveNet-SVTR and contrastive pretraining, see [SVTR](#svtr-phal-sovandy)) | vision transformer, CTC | `models/svtr.py` | `configs/A1/train.yaml` | SVTR-T and WaveNet-SVTR training to 500 epochs (about epoch 200 now): test CER 17.5% and 16.6% so far |
+| Vann Vat | monotai | **TrOCR** (pretrained `microsoft/trocr-base-handwritten`, fine-tuned) | ViT encoder + Transformer decoder | `models/trocr.py` | `configs/trocr/train.yaml` | Not finished before the deadline: 1 of 20 epochs (19 min per epoch), no result |
+| Mony Meakputsoktheara | araeht | **CRNN** | VGG-style CNN + BiLSTM, CTC | `models/crnn.py` | `configs/crnn/train.yaml` | Finished, 120 epochs at batch 32: best val CER 17.4%, test CER 19.5% |
+| Chim Panhaprasith | CPS168 | **CNN-BiLSTM** | CNN + projection + BiLSTM, CTC | `models/cnn_bilstm.py` | `configs/cnn_bilstm/train.yaml` | Training to 500 epochs (epoch 267 now): best val CER 12.3%, test CER 13.5% |
+| Chhi Hangcheav | Hangcheavchhi | **ResNet-18 CRNN** | ImageNet ResNet-18 + BiLSTM, CTC | `models/resnet_crnn.py` | `configs/resnet_crnn/train.yaml` | Stopped at epoch 100 on a 500-epoch schedule (learning rate never decayed; to re-run): best val CER 14.0%, test CER 15.9%. Rebuilt from the member's README (see [notes](#resnet-18-crnn-chhi-hangcheav)) |
 
 ### Results (test set, same protocol for every model)
 
-| Model | Params | Input | Test CER | Exact match | Run |
-| --- | --- | --- | --- | --- | --- |
-| SVTR-T | 4.7M | 48x1100 | – | – | `experiments/A1/svtr_tiny_aug_s42` |
-| TrOCR | 334M | 384x384 | – | – | `experiments/trocr/trocr_base_ft` |
-| CRNN | 9.1M | 32x1100 | – | – | `experiments/crnn/crnn` |
-| CNN-BiLSTM | 7.2M | 64x1464 | – | – | `experiments/cnn_bilstm/cnn_bilstm` |
-| ResNet-18 CRNN | 4.1M | 64x1464 | – | – | `experiments/resnet_crnn/resnet_crnn` |
+Test set: 879 lines from all four sources; the CADT gold part (217 lines) has only writers not seen in training.
+Lower CER is better. **Provisional:** runs marked *in training* were tested at their best checkpoint so far and will
+be re-tested once at epoch 500. ResNet-18 CRNN kept the cosine schedule of a 500-epoch run and was stopped at epoch
+100 with its learning rate still at 91% of its peak, so it is unfinished too and should be re-run with a 100-epoch
+schedule. Full write-up: [docs/paper/khmer_ocr_paper.pdf](docs/paper/khmer_ocr_paper.pdf).
 
-Params are counted with the `lines_v2` grapheme vocabulary (1,871 classes incl. blank). Fill in the rest from
-`<run>/test_results.json` (`scripts/evaluate.py`). CER is over graphemes; select on val, report test once.
+| Model | Params | Input | Checkpoint | Test CER | Exact match | Gold CER | Run |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| CNN-BiLSTM | 7.2M | 64x1464 | epoch 261 of 500, *in training* | **13.5%** | **43.9%** | **11.4%** | `experiments/cnn_bilstm/cnn_bilstm` |
+| WaveNet-SVTR (tiny) | 4.6M | 48x1100 | epoch 189 of 500, *in training* | 16.6% | 38.8% | 16.6% | `experiments/A2/wavenet_svtr_s42` |
+| SVTR-T | 4.7M | 48x1100 | epoch 206 of 500, *in training* | 17.5% | 36.0% | 17.6% | `experiments/A1/svtr_tiny_aug_s42` |
+| WaveNet-SVTR (small) | 8.6M | 48x1100 | epoch 90 of 500, *in training* | 19.4% | 33.2% | 20.6% | `experiments/A2/wavenet_svtr_small_s42` |
+| ResNet-18 CRNN | 4.0M | 64x1464 | epoch 99 of 100, *stopped early* | 15.9% | 42.0% | 15.6% | `experiments/resnet_crnn/resnet_crnn` |
+| CRNN | 9.1M | 32x1100 | epoch 115 of 120, final | 19.5% | 34.5% | 22.2% | `experiments/crnn` |
+| TrOCR | 334M | 384x384 | epoch 1 of 20, not finished | – | – | – | `experiments/trocr/trocr_base_ft` |
+
+Test CER per source:
+
+| Model | SoyVitou (225) | Thareah (133) | CADT gold (217) | LaySopanha (304) |
+| --- | --- | --- | --- | --- |
+| CNN-BiLSTM | 9.0% | 23.4% | 11.4% | 6.8% |
+| ResNet-18 CRNN | 10.3% | 25.2% | 15.6% | 7.9% |
+| WaveNet-SVTR (tiny) | 9.4% | 25.9% | 16.6% | 8.8% |
+| SVTR-T | 10.7% | 27.1% | 17.6% | 9.0% |
+| WaveNet-SVTR (small) | 12.6% | 28.6% | 20.6% | 10.0% |
+| CRNN | 12.1% | 27.3% | 22.2% | 10.0% |
+
+- Thareah is the hardest source for every model: its lines are the longest (median 25 graphemes), so almost every
+  line has at least one error (exact match 3–8%).
+- 49 of the 11,646 test graphemes never occur in training, so no model can reach a CER below 0.42%.
+
+Params are counted with the `lines_v2` grapheme vocabulary (1,871 classes incl. blank). Numbers come from
+`<run>/test_results.json` (`scripts/evaluate.py --split test`). CER is over graphemes; checkpoints are selected on val, and test is used only for reporting.
 
 ## Shared pipeline
 
@@ -171,7 +194,7 @@ A local test page: upload one text-line image, pick a trained model, read the pr
 ### Team rules
 
 - Same data recipe (`configs/data/lines_v2.yaml`) and label unit (`grapheme`) for every model.
-- Select checkpoints on val only; report test once per model.
+- Select checkpoints on val only; use test only for reporting, never for selection or tuning.
 - CER is over graphemes. WER splits on spaces, which Khmer mostly doesn't use, so treat it as indicative only.
 
 ### Tests
@@ -218,6 +241,7 @@ Status key: **Done** = verified by running it. **Written** = code exists, not ye
 | --- | --- | --- | --- |
 | A1 | SVTR-T | from scratch | `configs/A1/train.yaml` |
 | A2 | WaveNet-SVTR | from scratch | `configs/A2/train.yaml` |
+| A2 (small) | WaveNet-SVTR-S, 8.6M | from scratch | `configs/A2/train_small.yaml` |
 | B1 / B2 | SVTR-T / WaveNet-SVTR | char-level contrastive, then CTC fine-tune | `configs/B*/pretrain.yaml`, `finetune.yaml` |
 | C1 / C2 | SVTR-T / WaveNet-SVTR | line-level contrastive, then CTC fine-tune | `configs/C*/pretrain.yaml`, `finetune.yaml` |
 
@@ -274,7 +298,7 @@ param count (~4.1M in paper; ours 4.26M with the Khmer vocab), `svtr_small` valu
 ![TrOCR architecture](docs/architectures/trocr.png)
 
 Pretrained `microsoft/trocr-base-handwritten` (ViT encoder + Transformer decoder) fine-tuned on our data, wrapped
-in `models/trocr.py`. It is not a CTC model: it uses its own BPE tokenizer (~5.6 tokens per Khmer grapheme, longest
+in `models/trocr.py`. It is not a CTC model: it uses its own BPE tokenizer (~5.2–5.4 tokens per Khmer grapheme, longest
 line ~490 tokens) and autoregressive decoding, so it provides `loss()` and `decode()` that the trainer and
 evaluation call instead of CTC. Lines are resized into 384x384. Fine-tuning: lr 5e-5, batch 8, 20 epochs.
 
@@ -283,7 +307,7 @@ evaluation call instead of CTC. Lines are resized into 384x384. Fine-tuning: lr 
 ![CRNN architecture](docs/architectures/crnn.png)
 
 VGG-style CNN (height 32 → 1) + 2-layer BiLSTM (256) + CTC, from branch `crnn`; the layers are unchanged.
-Input 32x1100 (T = 275). Training settings from the member's config: lr 5e-4, batch 16; 500 epochs like every CTC model.
+Input 32x1100 (T = 275). Training settings from the member's config: lr 5e-4, batch 16 (our run used batch 32); 120 epochs.
 
 ### CNN-BiLSTM (Chim Panhaprasith)
 
@@ -298,10 +322,12 @@ Input 64x1464 (T = 366). Training settings from the notebook: lr 1e-3, weight de
 ![ResNet-18 CRNN architecture](docs/architectures/resnet_crnn.png)
 
 ImageNet ResNet-18 (stem + layer1-3, grayscale first layer, stride (2,1) in layer2/3) → 2-layer BiLSTM (128) → CTC,
-3.6M parameters with the member's 168-class vocabulary (4.1M with ours). **Reconstructed from the method section of the member's README**: the branch
+3.6M parameters with the member's 168-class vocabulary (4.0M with ours). **Reconstructed from the method section of the member's README**: the branch
 `feature/khmer-ocr-resnet18-ctc` contains only an older script without the ResNet code, so check `models/resnet_crnn.py`
 against the member's real code. Input 64x1464 (T = 366). Training settings from the README: head lr 2e-3, backbone
-lr 5e-4 (`model.backbone_lr`), batch 16; 500 epochs.
+lr 5e-4 (`model.backbone_lr`), batch 16. Our run was stopped at epoch 100 on a schedule sized for 500, so it should be
+re-run with `train.epochs: 100` and `train.restart_epochs: 97`. On the 217 gold test lines it scores 15.64% CER (graphemes);
+the member's own model reports 15.68% (code points, 60 epochs), consistent with a faithful rebuild.
 
 **Note for all ported models:** the architectures are the members' own; data, label unit (graphemes instead of code
 points), preprocessing, augmentation and the learning-rate schedule now come from the shared pipeline, so numbers
