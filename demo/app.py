@@ -39,6 +39,11 @@ EXP = os.path.join(ROOT, "experiments")
 MAX_BYTES = 20 * 1024 * 1024
 DEVICE = pick_device(os.environ.get("OCR_DEMO_DEVICE", "auto"))
 CACHE, LOCK = {}, Lock()
+# Runs left out of the model list and "all" (ids as /models gives them). --show-all lists them again.
+HIDDEN = {
+    "A1_svtr_tiny_aug-hf-trained",      # old 200-epoch SVTR-T run on the HF data only, not comparable
+    "A2/wavenet_svtr_small_s42",        # WaveNet-SVTR small: early in training
+}
 
 app = FastAPI(title="Khmer OCR model test",
               description="Upload one text-line image and run it through a trained recognizer.")
@@ -51,6 +56,8 @@ def discover():
     runs = []
     for cfg_path in sorted(glob.glob(os.path.join(EXP, "**", "config.yaml"), recursive=True)):
         d = os.path.dirname(cfg_path)
+        if os.path.relpath(d, EXP).replace("\\", "/") in HIDDEN:
+            continue
         ckpt = next((c for c in ("best.pt", "last.pt") if os.path.isfile(os.path.join(d, c))), None)
         if not ckpt:
             continue
@@ -176,9 +183,12 @@ def main():
     ap.add_argument("--host", default="127.0.0.1", help="127.0.0.1 = this computer only")
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--device", default="auto", help="auto | cpu | cuda")
+    ap.add_argument("--show-all", action="store_true", help="also list the runs in HIDDEN")
     a = ap.parse_args()
     global DEVICE
     DEVICE = pick_device(a.device)
+    if a.show_all:
+        HIDDEN.clear()
     runs = discover()
     print(f"{len(runs)} model(s) on {DEVICE}: " + ", ".join(r["id"] for r in runs))
     print(f"open http://{a.host}:{a.port}   (API docs: http://{a.host}:{a.port}/docs)")
