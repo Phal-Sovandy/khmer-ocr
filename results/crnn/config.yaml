@@ -10,17 +10,16 @@ model:
   arch: crnn
   hidden_size: 256
 train:
-  epochs: 120
-  batch_size: 32
+  epochs: 500
+  batch_size: 16
   lr: 0.0005
   weight_decay: 0.0001
   warmup_epochs: 2
-  restart_epochs: 118
+  restart_epochs: 498
   restart_mult: 1
   min_lr: 1.0e-06
   grad_clip: 5.0
   amp: true
   num_workers: 4
   deterministic: false
-  early_stop_patience: 30
-out_dir: experiments/crnn_fast
+out_dir: experiments/crnn
