@@ -44,10 +44,10 @@ schedule. Full write-up: [docs/paper/khmer_ocr_paper.pdf](docs/paper/khmer_ocr_p
 | Model | Params | Input | Checkpoint | Test CER | Exact match | Gold CER | Run |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | CNN-BiLSTM | 7.2M | 64x1464 | epoch 261 of 500, *in training* | **13.5%** | **43.9%** | **11.4%** | `experiments/cnn_bilstm/cnn_bilstm` |
+| ResNet-18 CRNN | 4.0M | 64x1464 | epoch 99 of 100, *stopped early* | 15.9% | 42.0% | 15.6% | `experiments/resnet_crnn/resnet_crnn_s42` |
 | WaveNet-SVTR (tiny) | 4.6M | 48x1100 | epoch 189 of 500, *in training* | 16.6% | 38.8% | 16.6% | `experiments/A2/wavenet_svtr_s42` |
 | SVTR-T | 4.7M | 48x1100 | epoch 206 of 500, *in training* | 17.5% | 36.0% | 17.6% | `experiments/A1/svtr_tiny_aug_s42` |
 | WaveNet-SVTR (small) | 8.6M | 48x1100 | epoch 90 of 500, *in training* | 19.4% | 33.2% | 20.6% | `experiments/A2/wavenet_svtr_small_s42` |
-| ResNet-18 CRNN | 4.0M | 64x1464 | epoch 99 of 100, *stopped early* | 15.9% | 42.0% | 15.6% | `experiments/resnet_crnn/resnet_crnn` |
 | CRNN | 9.1M | 32x1100 | epoch 115 of 120, final | 19.5% | 34.5% | 22.2% | `experiments/crnn` |
 | TrOCR | 334M | 384x384 | epoch 1 of 20, not finished | – | – | – | `experiments/trocr/trocr_base_ft` |
 
@@ -68,6 +68,20 @@ Test CER per source:
 
 Params are counted with the `lines_v2` grapheme vocabulary (1,871 classes incl. blank). Numbers come from
 `<run>/test_results.json` (`scripts/evaluate.py --split test`). CER is over graphemes; checkpoints are selected on val, and test is used only for reporting.
+
+Speed and size (`python -m evaluation.benchmark`, forward pass only, median, at each model's own input size;
+RTX 5060 Ti, and Ryzen 7 9800X3D with 8 threads; 50 timed runs on GPU, 30 on CPU; batch 32 is time per line):
+
+| Model | Params | GFLOPs | GPU, 1 line | GPU, batch 32 | CPU, 1 line | GPU memory, 1 line |
+| --- | --- | --- | --- | --- | --- | --- |
+| ResNet-18 CRNN | 4.0M | 11.4 | **4.3 ms** | **1.2 ms** | **17.5 ms** | 91 MB |
+| WaveNet-SVTR (tiny) | 4.6M | **9.2** | 6.0 ms | 3.6 ms | 34.9 ms | **59 MB** |
+| SVTR-T | 4.7M | 28.7 | 8.9 ms | 6.2 ms | 77.2 ms | 254 MB |
+| CRNN | 9.1M | 13.9 | 15.0 ms | 1.7 ms | 21.8 ms | 118 MB |
+| CNN-BiLSTM | 7.2M | 27.9 | 20.7 ms | 3.1 ms | 40.4 ms | 114 MB |
+
+TrOCR is not timed: without a trained checkpoint its autoregressive decoding time is not meaningful. Greedy CTC
+decoding is not included. Results: `<run>/benchmark_cuda.json` and `benchmark_cpu.json`.
 
 ## Shared pipeline
 
@@ -220,16 +234,16 @@ line (C) level. Input 48x1100 (T = 275 CTC steps): about 99% of lines fit withou
 | Phase | Item | Files | Status |
 | --- | --- | --- | --- |
 | 1 | Preprocessing, vocab, SVTR-T, CTC trainer, metrics, HF data build | `khmer_data/`, `models/svtr.py`, `training/trainer.py` | Done |
-| 1 | **A1** SVTR-T from scratch, 200 epochs (best val CER 29.5%) | `configs/A1/train.yaml` | Done (test eval pending) |
-| 1 | Test-set evaluation | `scripts/evaluate.py` | Written |
-| 2 | **A2** WaveNet-SVTR: gated local conv, non-causal dilated global conv | `models/convolution_blocks.py`, `models/wavenet_svtr.py`, `configs/A2/` | Written |
+| 1 | **A1** SVTR-T from scratch on all four sources, 500 epochs (test CER 17.5% at epoch 206); an earlier 200-epoch run on the two HF sets reached 29.5% val CER | `configs/A1/train.yaml` | Training (epoch ~209) |
+| 1 | Test-set evaluation | `scripts/evaluate.py` | Done |
+| 2 | **A2** WaveNet-SVTR: gated local conv, non-causal dilated global conv | `models/convolution_blocks.py`, `models/wavenet_svtr.py`, `configs/A2/` | Training (epoch ~203; test CER 16.6% at epoch 189) |
 | 2 | Architecture ablations: 4 shortlisted (which mixer matters, dilation, gating) + 6 optional | `configs/ablations/arch_*.yaml`, `configs/ablations/optional/` | Written |
 | 3 | Synthetic grapheme crops + synthetic lines (font rendering, completeness check) | `scripts/data/generate_synthetic.py`, `configs/data/synth_v1.yaml` | Written |
 | 3 | Contrastive datasets + view augmentation | `khmer_data/character_dataset.py`, `khmer_data/textline_contrastive_dataset.py`, `ContrastiveAugment` | Written |
 | 3 | NT-Xent (same-id masking / SupCon), projection head, pretraining loop | `losses/`, `models/contrastive_encoder.py`, `training/pretrain*.py` | Written |
 | 3 | **B1/B2** (char), **C1/C2** (line) | `configs/{B,C}{1,2}/` | Written |
 | 3 | Pretraining ablations: 1 shortlisted (SupCon) + 12 optional | `configs/ablations/pretrain_*.yaml`, `configs/ablations/optional/` | Written |
-| 4 | Efficiency benchmark (params, FLOPs, latency, memory, size) | `evaluation/benchmark.py` | Written |
+| 4 | Efficiency benchmark (params, FLOPs, latency, memory, size) | `evaluation/benchmark.py` | Done (all CTC models) |
 | 4 | Results table (2x3 grid, RQ1-RQ4, ablations), plots, HTML error report | `evaluation/aggregate_results.py`, `evaluation/visualization.py` | Written |
 | 4 | Multi-seed orchestrator | `scripts/run_experiments.py` | Written (dry run checked) |
 
