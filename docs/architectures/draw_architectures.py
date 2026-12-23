@@ -5,9 +5,14 @@
 Shapes were traced by running each model's code on one input (batch dimension left out; C x H x W for
 feature maps, steps x features for sequences), with the lines_v2 vocabulary of 1,871 graphemes.
 Update the STEPS below when a model changes, then re-run this script.
+
+draw_paper(out_dir) writes print versions for the paper (docs/paper/make_figures.py calls it): Times New
+Roman, labels large enough to read at about 6.5 pt when Figure 2 is printed at full text width, author
+names in the paper's order without GitHub handles, and no internal file names in the pipeline.
 """
 import math
 import os
+import textwrap
 
 import matplotlib
 matplotlib.use("Agg")
@@ -17,7 +22,11 @@ from matplotlib.patches import FancyBboxPatch, Rectangle
 OUT = os.path.dirname(os.path.abspath(__file__))
 INK, MUT, FILL, ACC, BG = "#141414", "#5a5a5a", "#f1f1f1", "#ff4a1c", "#ffffff"
 BW, GAP, PAD = 124, 46, 28            # block width, gap, side padding (px)
-plt.rcParams["font.family"] = ["Segoe UI", "Arial", "DejaVu Sans"]
+SANS = ["Segoe UI", "Arial", "DejaVu Sans"]
+plt.rcParams["font.family"] = SANS
+# README style; the paper style (draw_paper) wraps labels and uses larger type
+STYLE = dict(title=22, who=12, name=12, detail=10.5, shape=12, wrap=None, cap=150)
+PAPER_STYLE = dict(title=27, who=19, name=19, detail=18, shape=18, wrap=13, cap=95)
 
 # (name, detail, output shape, feature-map height -> block height, kind)
 # kinds: in = input image, conv = feature extractor, pool = pooling/merging, lin = reshape/linear,
@@ -76,9 +85,13 @@ MODELS = {
 }
 
 
-def bh(h):
+def bh(h, cap=150):
     """Block height in px: shows the feature-map height (square-root scale)."""
-    return min(150, 24 + math.sqrt(h) * 16)
+    return min(cap, 24 + math.sqrt(h) * 16 * cap / 150)
+
+
+def lines(text, width):
+    return textwrap.wrap(text, width) if width else [text]
 
 
 def arrow(ax, x1, y1, x2, y2, color=INK, lw=1.6):
@@ -119,68 +132,115 @@ def canvas(w, h):
     return fig, ax
 
 
-def draw_model(key, m):
-    steps, cols, loop = m["steps"], m["cols"], m.get("loop")
-    maxh = max(bh(s[3]) for s in steps)
+def draw_model(key, m, out=OUT, st=STYLE, name=None, who=None, cols=None):
+    steps, cols, loop = m["steps"], cols or m["cols"], m.get("loop")
+    cap, wrap = st["cap"], st["wrap"]
+    lh_n, lh_d, lh_s = st["name"] * 1.4, st["detail"] * 1.4, st["shape"] * 1.4    # line heights, px
+    nn = max(len(lines(s[0], wrap and wrap - 2)) for s in steps)                # bold names wrap sooner
+    nd = max(len(lines(s[1], wrap)) for s in steps)
+    ns = max(len(lines(s[2], wrap)) for s in steps)
+    maxh = max(bh(s[3], cap) for s in steps)
     rows = math.ceil(len(steps) / cols)
-    head, top = 74, 58
-    rowh = top + maxh + (100 if loop else 70)
+    who = m["who"] if who is None else who                                     # "" = no author line
+    head = st["title"] * 1.6 + (st["who"] * 1.9 if who else st["title"] * 0.3)
+    top = 8 + nn * lh_n + nd * lh_d + 16
+    rowh = top + maxh + 14 + ns * lh_s + (60 if loop else 26)
     w = 2 * PAD + cols * BW + (cols - 1) * GAP + 20
     h = head + rows * rowh
     fig, ax = canvas(w, h)
-    ax.text(PAD, 38, m["title"], fontsize=22, fontweight="bold", color=INK, va="baseline")
-    ax.text(PAD, 62, m["who"], fontsize=12, color=MUT, va="baseline")
+    ax.text(PAD, st["title"] * 1.45, m["title"], fontsize=st["title"], fontweight="bold", color=INK,
+            va="baseline")
+    if who:
+        ax.text(PAD, st["title"] * 1.45 + st["who"] * 1.6, who, fontsize=st["who"], color=MUT,
+                va="baseline")
     pos = []
-    for i, (name, detail, shape, fh, kind) in enumerate(steps):
+    for i, (nm, detail, shape, fh, kind) in enumerate(steps):
         r, c = divmod(i, cols)
         y0 = head + r * rowh
         x = PAD + c * (BW + GAP)
         cy = y0 + top + maxh / 2
-        pos.append((x, cy, bh(fh), y0, r))
-        ax.text(x + BW / 2, y0 + 20, name, fontsize=12, fontweight="bold", color=INK, ha="center", va="baseline")
-        ax.text(x + BW / 2, y0 + 40, detail, fontsize=10.5, color=MUT, ha="center", va="baseline")
-        block(ax, x, cy, bh(fh), kind)
-        ax.text(x + BW / 2, cy + maxh / 2 + 30, shape, fontsize=12, color=INK, ha="center", va="baseline")
+        pos.append((x, cy, bh(fh, cap), y0, r))
+        y = y0 + 4
+        for t in lines(nm, wrap and wrap - 2):
+            y += lh_n
+            ax.text(x + BW / 2, y, t, fontsize=st["name"], fontweight="bold", color=INK, ha="center",
+                    va="baseline")
+        y = y0 + 4 + nn * lh_n
+        for t in lines(detail, wrap):
+            y += lh_d
+            ax.text(x + BW / 2, y, t, fontsize=st["detail"], color=MUT, ha="center", va="baseline")
+        block(ax, x, cy, bh(fh, cap), kind)
+        y = cy + maxh / 2 + 6
+        for t in lines(shape, wrap):
+            y += lh_s
+            ax.text(x + BW / 2, y, t, fontsize=st["shape"], color=INK, ha="center", va="baseline")
     for i in range(len(steps) - 1):
         x, cy, _, y0, r = pos[i]
         nx, ncy, _, _, nr = pos[i + 1]
         if r == nr:
             arrow(ax, x + BW + 4, cy, nx - 5, ncy)
         else:                                   # wrap to the next row through the gap between rows
-            xe, yg = x + BW + 14, y0 + rowh - 14
+            xe, yg = x + BW + 14, y0 + rowh - 10
             ax.plot([x + BW + 4, xe, xe, nx - 12, nx - 12], [cy, cy, yg, yg, ncy], color=INK, lw=1.6)
             arrow(ax, nx - 12, ncy, nx - 5, ncy)
     if loop:
         a, b, label = loop
         ax_, acy, ah, _, _ = pos[a]
         bx, bcy, bh_, _, _ = pos[b]
-        yl, xg, yin = acy + maxh / 2 + 56, bx - GAP / 2, bcy + bh_ / 4   # up through the gap before b
+        yl = acy + maxh / 2 + 14 + ns * lh_s + 12                         # below the shape labels
+        xg, yin = bx - GAP / 2, bcy + bh_ / 4                              # up through the gap before b
         ax.plot([ax_ + BW - 14, ax_ + BW - 14, xg, xg], [acy + ah / 2 + 3, yl, yl, yin], color=ACC, lw=2)
         arrow(ax, xg, yin, bx - 5, yin, color=ACC, lw=2)
-        ax.text((ax_ + BW + xg) / 2, yl + 22, label, fontsize=10.5, color=MUT, ha="center", va="baseline")
-    fig.savefig(os.path.join(OUT, f"{key}.png"), dpi=200, facecolor=BG)
+        ax.text((ax_ + BW + xg) / 2, yl + st["detail"] * 1.5, label, fontsize=st["detail"], color=MUT,
+                ha="center", va="baseline")
+    fig.savefig(os.path.join(out, name or f"{key}.png"), dpi=200, facecolor=BG)
     plt.close(fig)
 
 
-def draw_pipeline():
-    boxes = [("Data", ["lines_v2.yaml", "train 10,821 · val 935", "test 879 lines"], False),
-             ("Preprocessing", ["resize to model height,", "pad to its width, [-1, 1];", "augment train only"], False),
-             ("Model", ["one per member:", "SVTR-T · TrOCR", "CRNN · CNN-BiLSTM", "ResNet-18 CRNN"], True),
-             ("Decoding", ["greedy CTC (4 models);", "token by token", "(TrOCR)"], False),
-             ("Scoring", ["CER over graphemes;", "best.pt on val,", "test reported once"], False)]
-    bw, gap, h, y = 232, 40, 156, 30
+README_BOXES = [
+    ("Data", ["lines_v2.yaml", "train 10,821 · val 935", "test 879 lines"], False),
+    ("Preprocessing", ["resize to model height,", "pad to its width, [-1, 1];", "augment train only"], False),
+    ("Model", ["one per member:", "SVTR-T · TrOCR", "CRNN · CNN-BiLSTM", "ResNet-18 CRNN"], True),
+    ("Decoding", ["greedy CTC (4 models);", "token by token", "(TrOCR)"], False),
+    ("Scoring", ["CER over graphemes;", "best.pt on val,", "test reported once"], False)]
+PAPER_BOXES = [
+    ("Data", ["four datasets,", "12,635 lines:", "train 10,821,", "val 935, test 879"], False),
+    ("Preprocessing", ["resize to the", "model height,", "pad to its width;", "augment (train)"], False),
+    ("Model", ["SVTR-T", "WaveNet-SVTR", "TrOCR · CRNN", "CNN-BiLSTM", "ResNet-18 CRNN"], True),
+    ("Decoding", ["greedy CTC", "(5 CTC models);", "token by token", "(TrOCR)"], False),
+    ("Scoring", ["CER over graphemes;", "checkpoint chosen", "on validation; test", "for reporting only"], False)]
+
+
+def draw_pipeline(out=OUT, boxes=README_BOXES, paper=False):
+    bw, gap = (262, 30) if paper else (232, 40)
+    ft, fl, lh = (20, 17.5, 27) if paper else (13.5, 11.5, 22)
+    nl = max(len(b[1]) for b in boxes)
+    h, y = 62 + nl * lh + (8 if paper else 6), 30
     w = 2 * PAD + len(boxes) * bw + (len(boxes) - 1) * gap
     fig, ax = canvas(w, h + 2 * y)
-    for i, (title, lines, hi) in enumerate(boxes):
+    for i, (title, lns, hi) in enumerate(boxes):
         x = PAD + i * (bw + gap)
         ax.add_patch(Rectangle((x, y), bw, h, fc=ACC if hi else BG, ec=ACC if hi else INK, lw=1.8))
-        ax.text(x + 16, y + 34, title, fontsize=13.5, fontweight="bold", color=INK, va="baseline")
-        for k, line in enumerate(lines):
-            ax.text(x + 16, y + 62 + k * 22, line, fontsize=11.5, color=INK if hi else MUT, va="baseline")
+        ax.text(x + 16, y + 14 + ft * 1.3, title, fontsize=ft, fontweight="bold", color=INK, va="baseline")
+        for k, line in enumerate(lns):
+            ax.text(x + 16, y + 26 + ft * 1.3 + (k + 1) * lh, line, fontsize=fl, color=INK if hi else MUT,
+                    va="baseline")
         if i:
             arrow(ax, x - gap + 6, y + h / 2, x - 6, y + h / 2)
-    fig.savefig(os.path.join(OUT, "pipeline.png"), dpi=200, facecolor=BG)
+    fig.savefig(os.path.join(out, "pipeline.png"), dpi=200, facecolor=BG)
     plt.close(fig)
+
+
+def draw_paper(out):
+    """Print versions for the paper: pipeline.png, trocr.png and arch_<model>.png for the CTC models."""
+    plt.rcParams["font.family"] = ["Times New Roman"]
+    try:
+        draw_pipeline(out, PAPER_BOXES, paper=True)
+        for key, m in MODELS.items():
+            draw_model(key, m, out, PAPER_STYLE, name="trocr.png" if key == "trocr" else f"arch_{key}.png",
+                       who="", cols=3 if key == "trocr" else None)
+    finally:
+        plt.rcParams["font.family"] = SANS
 
 
 if __name__ == "__main__":
