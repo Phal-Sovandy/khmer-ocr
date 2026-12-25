@@ -209,6 +209,23 @@ A local test page: upload one text-line image, pick a trained model, read the pr
 - Trying it while a model is training works: a run's `best.pt` is read the first time you pick it; restart the demo
   to load a newer checkpoint.
 
+### Hugging Face (models and demo Space)
+
+`scripts/hf/` packages the six trained models for the Hub (weights only, as `model.safetensors`, with
+`config.yaml`, `vocab.json` and `meta.json`; no per-line predictions) and builds a Docker Space that runs the demo
+with them. Output goes to `hf_export/`, which is not in Git.
+
+    python scripts/hf/export_models.py --repo <user>/khmer-ocr-models    # hf_export/models/ (+ model card)
+    python scripts/hf/build_space.py --repo <user>/khmer-ocr-models      # hf_export/space/
+    hf auth login                                                        # write token
+    hf repos create <user>/khmer-ocr-models --private
+    hf upload <user>/khmer-ocr-models hf_export/models . --repo-type model
+    hf repos create <user>/khmer-ocr-demo --type space --space-sdk docker --private
+    hf upload <user>/khmer-ocr-demo hf_export/space . --repo-type space
+
+With a private model repo, add a read token as the Space secret `HF_TOKEN`. The demo also loads exported models
+locally: `OCR_MODELS_DIR=hf_export/models python demo/app.py`, or `OCR_HF_REPO=<user>/khmer-ocr-models`.
+
 ### Adding or changing your model
 
 1. Put the network in `models/<model>.py`. A CTC model maps `(B, 3, img_h, img_w)` images in [-1, 1] to logits

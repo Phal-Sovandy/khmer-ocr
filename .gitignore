@@ -20,3 +20,6 @@ __pycache__/
 # paper sources: only docs/paper/khmer_ocr_paper.pdf is in Git
 docs/paper/*
 !docs/paper/khmer_ocr_paper.pdf
+
+# Hugging Face export (weights): built by scripts/hf/, never committed
+hf_export/

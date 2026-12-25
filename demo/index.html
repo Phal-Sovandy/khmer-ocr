@@ -167,7 +167,7 @@ async function loadModels() {
     }
     for (const m of models) {
       const kind = m.arch + (m.variant ? " " + m.variant : "");
-      const o = new Option(`${m.id}  ·  ${kind}  ·  best val CER ${pct(m.best_cer)}`, m.id);
+      const o = new Option(`${m.name || m.id}  ·  ${kind}  ·  best val CER ${pct(m.best_cer)}`, m.id);
       sel.add(o);
     }
     if (models.length > 1) sel.add(new Option(`All ${models.length} models (compare)`, "all"));

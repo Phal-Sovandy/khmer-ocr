@@ -4,7 +4,10 @@
     python demo/app.py --port 8080 --device cpu
 
 Lists every run under experiments/ that has config.yaml + best.pt (or last.pt). Models are loaded on
-first use and kept in memory. Preprocessing is image_to_tensor(), the same function training and
+first use and kept in memory. Other model sources (folders with config.yaml + model.safetensors, as
+scripts/hf/export_models.py writes them):
+    OCR_MODELS_DIR=hf_export/models python demo/app.py           # a local folder
+    OCR_HF_REPO=<user>/khmer-ocr-models python demo/app.py       # a Hub repo (HF_TOKEN if private) Preprocessing is image_to_tensor(), the same function training and
 evaluation use, so what you see here is what the model sees at test time.
 Needs: pip install fastapi "uvicorn[standard]" python-multipart
 """
@@ -35,7 +38,11 @@ from models.factory import build_model
 from scripts.evaluate import pick_device, torch_load
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-EXP = os.path.join(ROOT, "experiments")
+EXP = os.environ.get("OCR_MODELS_DIR") or os.path.join(ROOT, "experiments")
+if os.environ.get("OCR_HF_REPO"):                                    # e.g. on a Hugging Face Space
+    from huggingface_hub import snapshot_download
+    EXP = snapshot_download(os.environ["OCR_HF_REPO"], token=os.environ.get("HF_TOKEN") or None)
+CKPTS = ("model.safetensors", "best.pt", "last.pt")
 MAX_BYTES = 20 * 1024 * 1024
 DEVICE = pick_device(os.environ.get("OCR_DEMO_DEVICE", "auto"))
 CACHE, LOCK = {}, Lock()
@@ -57,7 +64,7 @@ def discover():
         d = os.path.dirname(cfg_path)
         if os.path.relpath(d, EXP).replace("\\", "/") in HIDDEN:
             continue
-        ckpt = next((c for c in ("best.pt", "last.pt") if os.path.isfile(os.path.join(d, c))), None)
+        ckpt = next((c for c in CKPTS if os.path.isfile(os.path.join(d, c))), None)
         if not ckpt:
             continue
         try:
@@ -67,16 +74,23 @@ def discover():
         m = cfg.get("model", {})
         arch = m.get("arch", "svtr")
         variant = m.get("variant") if arch in ("svtr", "wavenet_svtr") else None
-        runs.append({"id": os.path.relpath(d, EXP).replace("\\", "/"), "arch": arch, "variant": variant,
+        runs.append({"id": os.path.relpath(d, EXP).replace("\\", "/"), "name": read_meta(d).get("name"),
+                     "arch": arch, "variant": variant,
                      "ckpt": ckpt, "img": [cfg["data"]["img_h"], cfg["data"]["img_w"]],
                      "best_cer": best_cer(d)})
     return runs
 
 
+def read_meta(run_dir):
+    """meta.json of an exported model (name, epoch, best_val_cer, ...), {} for a training run dir."""
+    p = os.path.join(run_dir, "meta.json")
+    return json.load(open(p, encoding="utf-8")) if os.path.isfile(p) else {}
+
+
 def best_cer(run_dir):
-    """Best val CER from log.jsonl without loading the checkpoint (None if unknown)."""
+    """Best val CER from log.jsonl (or meta.json) without loading the checkpoint (None if unknown)."""
     p = os.path.join(run_dir, "log.jsonl")
-    best = None
+    best = read_meta(run_dir).get("best_val_cer")
     if os.path.isfile(p):
         for line in open(p, encoding="utf-8"):
             try:
@@ -99,8 +113,14 @@ def load(run_id):
         cfg = yaml.safe_load(open(os.path.join(d, "config.yaml"), encoding="utf-8"))
         vp = os.path.join(d, "vocab.json")
         vocab = Vocab.load(vp) if os.path.isfile(vp) else None      # TrOCR has its own tokenizer
-        ckpt = "best.pt" if os.path.isfile(os.path.join(d, "best.pt")) else "last.pt"
-        ck = torch_load(os.path.join(d, ckpt))
+        ckpt = next(c for c in CKPTS if os.path.isfile(os.path.join(d, c)))
+        if ckpt.endswith(".safetensors"):
+            from safetensors.torch import load_file
+            meta = read_meta(d)
+            ck = {"model": load_file(os.path.join(d, ckpt)), "epoch": meta.get("epoch"),
+                  "best_cer": meta.get("best_val_cer")}
+        else:
+            ck = torch_load(os.path.join(d, ckpt))
         model = build_model(cfg, vocab if vocab is not None else 2, load_pretrained=False)
         model.load_state_dict(ck["model"] if "model" in ck else ck)
         model.to(DEVICE).eval()
@@ -152,7 +172,7 @@ def logo():
     return FileResponse(os.path.join(ROOT, "docs", "logo.png"), media_type="image/png")
 
 
-@app.get("/models", summary="Trained runs found under experiments/")
+@app.get("/models", summary="Trained models found under experiments/ (or OCR_MODELS_DIR / OCR_HF_REPO)")
 def models():
     return {"device": str(DEVICE), "models": discover()}
 
