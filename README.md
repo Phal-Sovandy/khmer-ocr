@@ -6,6 +6,8 @@
 
 <p><em>Handwritten Khmer text-line recognition: six models, one shared pipeline</em></p>
 
+<p><a href="docs/paper/khmer_ocr_paper.pdf"><b>Read the report (PDF)</b></a></p>
+
 <p>
   <img src="https://img.shields.io/badge/models-6-ff4a1c" alt="Models: 6">
   <img src="https://img.shields.io/badge/license-MIT-141414" alt="License: MIT">
@@ -80,10 +82,13 @@ RTX 5060 Ti, and Ryzen 7 9800X3D with 8 threads; 50 timed runs on GPU, 30 on CPU
 | SVTR-T | 4.7M | 28.7 | 8.9 ms | 6.2 ms | 77.2 ms | 254 MB |
 | CRNN | 9.1M | 13.9 | 15.0 ms | 1.7 ms | 21.8 ms | 118 MB |
 | CNN-BiLSTM | 7.2M | 27.9 | 20.7 ms | 3.1 ms | 40.4 ms | 114 MB |
+| TrOCR&nbsp;† | 334M | – | 593 ms | 149 ms | 1,326 ms | – |
 
-TrOCR is not in this table: it decodes autoregressively (one decoder pass per token), so a single forward pass does
-not measure its speed and it was not timed on this machine; as a rough guide, decoding the 879 test lines greedily at
-batch 8 takes about 200 s (about 0.23 s per line, data loading included). Greedy CTC decoding is not included.
+† TrOCR decodes autoregressively (one decoder pass per token), so a single forward pass does not measure its speed.
+Its row is full greedy decoding of real test lines from the public sets (median over 30 single lines and 3 batches of
+32 on the GPU, 15 lines on the CPU), timed on a different machine, an Apple M3 Max laptop (GPU through PyTorch MPS).
+It is only a rough comparison, but TrOCR is 17 to 140 times slower per line than the CTC models. Greedy CTC decoding
+is not included in the other rows.
 Results: `<run>/benchmark_cuda.json` and `benchmark_cpu.json` (the ResNet-18 CRNN row comes from a separate benchmark
 run). GFLOPs are from the CUDA run:
 the FLOP counter counts attention only on CUDA (the CPU file gives 9.9 for SVTR-T), and SVTR-T's local attention is
@@ -246,7 +251,7 @@ SVTR-T trained from scratch (A1) and a WaveNet-style variant of it (A2). Input 4
 | **A1** SVTR-T from scratch on all four sources, 500 epochs (test CER 17.5% at epoch 206); an earlier 200-epoch run on the two HF sets reached 29.5% val CER | `configs/A1/train.yaml` | Training |
 | **A2** WaveNet-SVTR: gated local conv, non-causal dilated global conv | `models/convolution_blocks.py`, `models/wavenet_svtr.py`, `configs/A2/train.yaml` | Training (test CER 16.6% at epoch 189) |
 | Test-set evaluation | `scripts/evaluate.py` | Done |
-| Efficiency benchmark (params, FLOPs, latency, memory, size) | `evaluation/benchmark.py` | Done (all CTC models) |
+| Efficiency benchmark (params, FLOPs, latency, memory, size) | `evaluation/benchmark.py` | Done (all CTC models; TrOCR decoding timed separately) |
 
 Status key: **Done** = verified by running it. **Training** = run in progress. Further SVTR experiments (contrastive
 pretraining, ablations) are listed under [Implementation: next steps](#implementation-next-steps).
