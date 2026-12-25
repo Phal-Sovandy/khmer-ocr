@@ -194,6 +194,10 @@ the recipe before the comparative runs, never between them.
 
 A local test page: upload one text-line image, pick a trained model, read the predicted text.
 
+<p align="center">
+  <img src="docs/demo_screenshot.png" alt="The demo page: one handwritten Khmer line uploaded and read by all six models, each with its prediction, checkpoint, validation CER, confidence and time" width="620">
+</p>
+
 ![Demo flow: the browser uploads an image; the server reads it, resizes it to the model's height, pads it to the model's width, runs the model, decodes the text and sends it back](docs/architectures/demo.png)
 
     pip install fastapi "uvicorn[standard]" python-multipart     # only if you skipped requirements.txt
