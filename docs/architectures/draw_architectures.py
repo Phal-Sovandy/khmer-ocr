@@ -6,7 +6,7 @@ Shapes were traced by running each model's code on one input (batch dimension le
 feature maps, steps x features for sequences), with the lines_v2 vocabulary of 1,871 graphemes.
 Update the STEPS below when a model changes, then re-run this script.
 
-draw_paper(out_dir) writes print versions for the paper (docs/paper/make_figures.py calls it): Times New
+draw_paper(out_dir) writes print versions for the paper: Times New
 Roman, labels large enough to read at about 6.5 pt when Figure 2 is printed at full text width, author
 names in the paper's order without GitHub handles, and no internal file names in the pipeline.
 """

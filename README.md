@@ -28,8 +28,8 @@ full-page OCR is parked (`detection/`, `pipeline/`).
 
 | Member | GitHub | Model | Type | Code | Config | Status (23 December 2026) |
 | --- | --- | --- | --- | --- | --- | --- |
-| Phal Sovandy | Phal-Sovandy | **SVTR-T** (+ WaveNet-SVTR and contrastive pretraining, see [SVTR](#svtr-phal-sovandy)) | vision transformer, CTC | `models/svtr.py` | `configs/A1/train.yaml` | SVTR-T and WaveNet-SVTR training to 500 epochs: test CER 17.5% and 16.6% so far (checkpoints at epochs 206 and 189) |
-| Vann Vat | monotai | **TrOCR** (pretrained `microsoft/trocr-base-handwritten`, fine-tuned) | ViT encoder + Transformer decoder | `models/trocr.py` | `configs/trocr/train.yaml` | Not finished before the deadline: 1 of 20 epochs (19 min per epoch), no result |
+| Phal Sovandy | Phal-Sovandy | **SVTR-T** (+ WaveNet-SVTR, see [SVTR](#svtr-phal-sovandy)) | vision transformer, CTC | `models/svtr.py` | `configs/A1/train.yaml` | SVTR-T and WaveNet-SVTR training to 500 epochs: test CER 17.5% and 16.6% so far (checkpoints at epochs 206 and 189) |
+| Vann Vat | monotai | **TrOCR** (pretrained `microsoft/trocr-base-handwritten`, fine-tuned) | ViT encoder + Transformer decoder | `models/trocr.py` | `configs/trocr/train.yaml` | Finished, 20 epochs (20 min per epoch, 7 h): best val CER 16.4% (epoch 18), test CER 18.4% |
 | Mony Meakputsoktheara | araeht | **CRNN** | VGG-style CNN + BiLSTM, CTC | `models/crnn.py` | `configs/crnn/train.yaml` | Finished, 120 epochs at batch 32: best val CER 17.4%, test CER 19.5% |
 | Chim Panhaprasith | CPS168 | **CNN-BiLSTM** | CNN + projection + BiLSTM, CTC | `models/cnn_bilstm.py` | `configs/cnn_bilstm/train.yaml` | Training to 500 epochs (epoch 267 now): best val CER 12.3%, test CER 13.5% |
 | Chhi Hangcheav | Hangcheavchhi | **ResNet-18 CRNN** | ImageNet ResNet-18 + BiLSTM, CTC | `models/resnet_crnn.py` | `configs/resnet_crnn/train.yaml` | Stopped at epoch 100 on a 500-epoch schedule (learning rate never decayed; to re-run): best val CER 14.0%, test CER 15.9%. Rebuilt from the member's README (see [notes](#resnet-18-crnn-chhi-hangcheav)) |
@@ -44,13 +44,12 @@ schedule. Full write-up: [docs/paper/khmer_ocr_paper.pdf](docs/paper/khmer_ocr_p
 
 | Model | Params | Input | Checkpoint | Test CER | Exact match | Gold CER | Run |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| CNN-BiLSTM | 7.2M | 64x1464 | epoch 261 of 500, *in training* | **13.5%** | **43.9%** | **11.4%** | `experiments/cnn_bilstm/cnn_bilstm` |
+| CNN-BiLSTM | 7.2M | 64x1464 | epoch 261 of 500, *in training* | **13.5%** | 43.9% | **11.4%** | `experiments/cnn_bilstm/cnn_bilstm` |
 | ResNet-18 CRNN | 4.0M | 64x1464 | epoch 99 of 100, *stopped early* | 15.9% | 42.0% | 15.6% | `experiments/resnet_crnn/resnet_crnn_s42` |
 | WaveNet-SVTR (tiny) | 4.6M | 48x1100 | epoch 189 of 500, *in training* | 16.6% | 38.8% | 16.6% | `experiments/A2/wavenet_svtr_s42` |
 | SVTR-T | 4.7M | 48x1100 | epoch 206 of 500, *in training* | 17.5% | 36.0% | 17.6% | `experiments/A1/svtr_tiny_aug_s42` |
-| WaveNet-SVTR (small) | 8.6M | 48x1100 | epoch 90 of 500, *in training* | 19.4% | 33.2% | 20.6% | `experiments/A2/wavenet_svtr_small_s42` |
+| TrOCR | 334M | 384x384 | epoch 18 of 20, final | 18.4% | **45.1%** | 18.2% | `experiments/trocr/trocr_base_ft` |
 | CRNN | 9.1M | 32x1100 | epoch 115 of 120, final | 19.5% | 34.5% | 22.2% | `experiments/crnn` |
-| TrOCR | 334M | 384x384 | epoch 1 of 20, not finished | – | – | – | `experiments/trocr/trocr_base_ft` |
 
 Test results per source, as **CER / exact match** (lower CER and higher exact match are better):
 
@@ -60,7 +59,7 @@ Test results per source, as **CER / exact match** (lower CER and higher exact ma
 | ResNet-18 CRNN | 10.3% / – | 25.2% / – | 15.6% / 21.2% | 7.9% / – |
 | WaveNet-SVTR (tiny) | 9.4% / 62.7% | 25.9% / 3.8% | 16.6% / 19.4% | 8.8% / 50.3% |
 | SVTR-T | 10.7% / 57.8% | 27.1% / 3.0% | 17.6% / 13.8% | 9.0% / 50.0% |
-| WaveNet-SVTR (small) | 12.6% / – | 28.6% / – | 20.6% / – | 10.0% / – |
+| TrOCR | 12.9% / 65.8% | 30.9% / 6.8% | 18.2% / 20.7% | 6.6% / 63.8% |
 | CRNN | 12.1% / 56.9% | 27.3% / 5.3% | 22.2% / 10.6% | 10.0% / 47.7% |
 
 – = exact match not yet filled in (from `by_source` in that run's `test_results.json`).
@@ -84,7 +83,8 @@ RTX 5060 Ti, and Ryzen 7 9800X3D with 8 threads; 50 timed runs on GPU, 30 on CPU
 | CRNN | 9.1M | 13.9 | 15.0 ms | 1.7 ms | 21.8 ms | 118 MB |
 | CNN-BiLSTM | 7.2M | 27.9 | 20.7 ms | 3.1 ms | 40.4 ms | 114 MB |
 
-TrOCR is not timed: without a trained checkpoint its autoregressive decoding time is not meaningful. Greedy CTC
+TrOCR is not in this table: it decodes autoregressively (one decoder pass per token), so a single forward pass does
+not measure its speed and it was not timed on this machine. Greedy CTC
 decoding is not included. Results: `<run>/benchmark_cuda.json` and `benchmark_cpu.json`. GFLOPs are from the CUDA run:
 the FLOP counter counts attention only on CUDA (the CPU file gives 9.9 for SVTR-T), and SVTR-T's local attention is
 computed as masked full attention, so its count includes the masked part.
@@ -170,7 +170,7 @@ the recipe before the comparative runs, never between them.
     python scripts/train.py --config configs/<model>/train.yaml --resume experiments/<model>/<name>/last.pt
     python scripts/evaluate.py --exp experiments/<model>/<name> --split val      # test: once, at the end
 
-`<model>` is `A1` (SVTR-T), `A2` (WaveNet-SVTR; `configs/A2/train_small.yaml` for the small one), `trocr`, `crnn`, `cnn_bilstm` or `resnet_crnn`. Each run writes to
+`<model>` is `A1` (SVTR-T), `A2` (WaveNet-SVTR), `trocr`, `crnn`, `cnn_bilstm` or `resnet_crnn`. Each run writes to
 `experiments/<model>/<name>[_s<seed>]/`: `config.yaml`, `vocab.json`, `data_report.json`, `best.pt` (lowest val CER),
 `last.pt`, `log.jsonl` and `metrics.csv` (the same per-epoch numbers, for Excel or pandas). `scripts/evaluate.py` writes `<split>_results.json` and `<split>_predictions.tsv`.
 
@@ -223,8 +223,7 @@ A local test page: upload one text-line image, pick a trained model, read the pr
 
 `python tests/<file>.py`: `test_svtr_shapes.py`, `test_wavenet_shapes.py`, `test_contrastive.py`,
 `test_contrastive_data.py`, `test_evaluation.py`, `test_line_sources.py`, `test_detection.py`, `test_trocr.py`,
-`test_teammate_models.py`. All pass; `test_trocr.py` and `test_teammate_models.py` were checked on the training
-machine.
+`test_teammate_models.py`. All pass (`test_teammate_models.py` was checked on the training machine).
 
 ## Models
 
@@ -237,65 +236,19 @@ logo with `draw_logo.py`).
 
 ![SVTR-T architecture](docs/architectures/svtr.png)
 
-SVTR-T trained from scratch (A1), a WaveNet-style variant (A2), and contrastive pretraining at character (B) and
-line (C) level. Input 48x1100 (T = 275 CTC steps): about 99% of lines fit without squashing.
+SVTR-T trained from scratch (A1) and a WaveNet-style variant of it (A2). Input 48x1100 (T = 275 CTC steps): about
+99% of lines fit without squashing.
 
-| Phase | Item | Files | Status |
-| --- | --- | --- | --- |
-| 1 | Preprocessing, vocab, SVTR-T, CTC trainer, metrics, HF data build | `khmer_data/`, `models/svtr.py`, `training/trainer.py` | Done |
-| 1 | **A1** SVTR-T from scratch on all four sources, 500 epochs (test CER 17.5% at epoch 206); an earlier 200-epoch run on the two HF sets reached 29.5% val CER | `configs/A1/train.yaml` | Training |
-| 1 | Test-set evaluation | `scripts/evaluate.py` | Done |
-| 2 | **A2** WaveNet-SVTR: gated local conv, non-causal dilated global conv | `models/convolution_blocks.py`, `models/wavenet_svtr.py`, `configs/A2/` | Training (test CER 16.6% at epoch 189) |
-| 2 | Architecture ablations: 4 shortlisted (which mixer matters, dilation, gating) + 6 optional | `configs/ablations/arch_*.yaml`, `configs/ablations/optional/` | Written |
-| 3 | Synthetic grapheme crops + synthetic lines (font rendering, completeness check) | `scripts/data/generate_synthetic.py`, `configs/data/synth_v1.yaml` | Written |
-| 3 | Contrastive datasets + view augmentation | `khmer_data/character_dataset.py`, `khmer_data/textline_contrastive_dataset.py`, `ContrastiveAugment` | Written |
-| 3 | NT-Xent (same-id masking / SupCon), projection head, pretraining loop | `losses/`, `models/contrastive_encoder.py`, `training/pretrain*.py` | Written |
-| 3 | **B1/B2** (char), **C1/C2** (line) | `configs/{B,C}{1,2}/` | Written |
-| 3 | Pretraining ablations: 1 shortlisted (SupCon) + 12 optional | `configs/ablations/pretrain_*.yaml`, `configs/ablations/optional/` | Written |
-| 4 | Efficiency benchmark (params, FLOPs, latency, memory, size) | `evaluation/benchmark.py` | Done (all CTC models) |
-| 4 | Results table (2x3 grid, RQ1-RQ4, ablations), plots, HTML error report | `evaluation/aggregate_results.py`, `evaluation/visualization.py` | Written |
-| 4 | Multi-seed orchestrator | `scripts/run_experiments.py` | Written (dry run checked) |
+| Item | Files | Status |
+| --- | --- | --- |
+| Preprocessing, vocab, SVTR-T, CTC trainer, metrics, HF data build | `khmer_data/`, `models/svtr.py`, `training/trainer.py` | Done |
+| **A1** SVTR-T from scratch on all four sources, 500 epochs (test CER 17.5% at epoch 206); an earlier 200-epoch run on the two HF sets reached 29.5% val CER | `configs/A1/train.yaml` | Training |
+| **A2** WaveNet-SVTR: gated local conv, non-causal dilated global conv | `models/convolution_blocks.py`, `models/wavenet_svtr.py`, `configs/A2/train.yaml` | Training (test CER 16.6% at epoch 189) |
+| Test-set evaluation | `scripts/evaluate.py` | Done |
+| Efficiency benchmark (params, FLOPs, latency, memory, size) | `evaluation/benchmark.py` | Done (all CTC models) |
 
-Status key: **Done** = verified by running it. **Written** = code exists, not yet run.
-
-**Experiments**
-
-| ID | Architecture | Strategy | Configs |
-| --- | --- | --- | --- |
-| A1 | SVTR-T | from scratch | `configs/A1/train.yaml` |
-| A2 | WaveNet-SVTR | from scratch | `configs/A2/train.yaml` |
-| A2 (small) | WaveNet-SVTR-S, 8.6M | from scratch | `configs/A2/train_small.yaml` |
-| B1 / B2 | SVTR-T / WaveNet-SVTR | char-level contrastive, then CTC fine-tune | `configs/B*/pretrain.yaml`, `finetune.yaml` |
-| C1 / C2 | SVTR-T / WaveNet-SVTR | line-level contrastive, then CTC fine-tune | `configs/C*/pretrain.yaml`, `finetune.yaml` |
-
-Fine-tune configs are exact copies of the from-scratch counterpart plus `model.init_from`, so only the
-initialisation differs. Synthetic data for B and C (needs Pillow with raqm for correct Khmer shaping; check
-`python -c "from PIL import features; print(features.check('raqm'))"`):
-
-    python scripts/data/generate_synthetic.py --mode graphemes   # -> data/built/synth_graphemes_v1 (B pretraining)
-    python scripts/data/generate_synthetic.py --mode lines       # -> data/built/synth_lines_v1 (optional, C pretraining)
-
-Fonts come from `configs/data/synth_v1.yaml` (Windows Khmer fonts + an optional `fonts/` folder). Expect ~150-250 MB
-for graphemes. Everything (pretrain, fine-tune with the same seed's encoder, test eval, benchmark, results table):
-
-    python scripts/run_experiments.py --exp A1 A2 B1 B2 C1 C2 --seeds 42 43 44 --skip-done --dry-run   # print the plan
-    python scripts/run_experiments.py --exp A1 A2 B1 B2 C1 C2 --seeds 42 43 44 --skip-done
-    python scripts/run_experiments.py --ablations arch pretrain --skip-done   # shortlist only; optional/ is skipped
-
-Single steps:
-
-    python -m training.pretrain_character --config configs/B1/pretrain.yaml --seed 42
-    python scripts/train.py --config configs/B1/finetune.yaml --seed 42 --init-from experiments/B1/pretrain_char_s42/encoder.pt
-    python scripts/evaluate.py --exp experiments/B1/finetune_s42
-    python -m evaluation.benchmark --config configs/A1/train.yaml configs/A2/train.yaml --device cpu
-    python -m evaluation.aggregate_results            # -> reports/results.md, reports/results.json
-
-**Next steps**
-
-1. Freeze A1 (`configs/A1/train.yaml` and `models/svtr.py`, commit + tag) before any comparative experiment; re-run
-   the test evaluation once at epoch 500.
-2. Generate synthetic data, then look at `data/built/synth_graphemes_v1/samples/*.png`.
-3. Smoke-test each new pipeline with `data.limit: 200`, then run the matrix with `scripts/run_experiments.py`.
+Status key: **Done** = verified by running it. **Training** = run in progress. Further SVTR experiments (contrastive
+pretraining, ablations) are listed under [Implementation: next steps](#implementation-next-steps).
 
 **SVTR-T deviations from the paper**
 
@@ -311,7 +264,6 @@ param count (~4.1M in paper at 32x100; ours 4.72M at 48x1100 with the 1,871-clas
 
 **Known limitations and open decisions**
 
-- Line pretraining (C) uses the TRAIN split (+ synthetic lines) only; the textline CLI refuses val/test splits.
 - Schedule: every model trains with one cosine cycle after warmup (no restarts). Budgets: 500 epochs for SVTR-T,
   WaveNet-SVTR and CNN-BiLSTM, 120 for CRNN, 100 for ResNet-18 CRNN (schedule still sized for 500) and 20 for TrOCR. The A1 run
   reported above (200 epochs, val CER 29.5%) used the earlier cosine-restart schedule and earlier data, so it is not
@@ -397,9 +349,9 @@ Run every command from the repo root.
                           contrastive_encoder.py (pretraining) · trocr.py (TrOCR) · crnn.py (CRNN) ·
                           cnn_bilstm.py (CNN-BiLSTM) · resnet_crnn.py (ResNet-18 CRNN)
     configs/              one folder per model / experiment + shared configs
-      A1/ A2/             SVTR-T, WaveNet-SVTR from scratch (train.yaml; A2 also train_small.yaml)
-      B1/ B2/ C1/ C2/     SVTR contrastive pretraining (pretrain.yaml) + CTC fine-tuning (finetune.yaml)
-      ablations/          SVTR ablations (run by run_experiments.py); optional/ = the rest
+      A1/ A2/             SVTR-T, WaveNet-SVTR from scratch (train.yaml)
+      B1/ B2/ C1/ C2/     next steps: contrastive pretraining (pretrain.yaml) + CTC fine-tuning (finetune.yaml)
+      ablations/          next steps: SVTR ablations (run by run_experiments.py); optional/ = the rest
       trocr/ crnn/ cnn_bilstm/ resnet_crnn/   the other members' models (train.yaml each)
       data/               data recipes: lines_v2.yaml (recognition data), data_v1.yaml (HF build), synth_v1.yaml
       detection/ legacy/  parked DBNet++ config, old TSV config
@@ -419,12 +371,64 @@ Run every command from the repo root.
     notebooks/            test_samples.ipynb (predictions on dataset images) · eda.ipynb · test_data.ipynb ·
                           kaggle_train.ipynb + kaggle_training_instructions.pdf (training on Kaggle)
     tests/                python tests/<file>.py
-    docs/                 project proposal · paper/ (khmer_ocr_paper.pdf/.docx, build_paper.py, make_figures.py, figures/) ·
+    docs/                 project proposal · paper/khmer_ocr_paper.pdf ·
                           architectures/ (diagrams + draw_architectures.py, draw_demo.py, draw_logo.py, draw_social.py) ·
                           logo.png/.txt · social_preview.png
     data/                 raw/ (downloaded datasets) · built/ (generated)      — not in Git
     experiments/          experiments/<model>/<run>[_s<seed>]/                — not in Git
     reports/              results tables, plots, error reports                — not in Git
+
+## Implementation: next steps
+
+Code for the following SVTR experiments is written (unit tests pass) but not yet trained. They build on A1 and A2
+above and are not part of the current results.
+
+| Item | Files | Status |
+| --- | --- | --- |
+| Architecture ablations: 4 shortlisted (which mixer matters, dilation, gating) + 6 optional | `configs/ablations/arch_*.yaml`, `configs/ablations/optional/` | Written |
+| Synthetic grapheme crops + synthetic lines (font rendering, completeness check) | `scripts/data/generate_synthetic.py`, `configs/data/synth_v1.yaml` | Written |
+| Contrastive datasets + view augmentation | `khmer_data/character_dataset.py`, `khmer_data/textline_contrastive_dataset.py`, `ContrastiveAugment` | Written |
+| NT-Xent (same-id masking / SupCon), projection head, pretraining loop | `losses/`, `models/contrastive_encoder.py`, `training/pretrain*.py` | Written |
+| **B1/B2** (character-level), **C1/C2** (line-level) pretraining + CTC fine-tuning | `configs/{B,C}{1,2}/` | Written |
+| Pretraining ablations: 1 shortlisted (SupCon) + 12 optional | `configs/ablations/pretrain_*.yaml`, `configs/ablations/optional/` | Written |
+| Results table (2x3 grid, RQ1-RQ4, ablations), plots, HTML error report | `evaluation/aggregate_results.py`, `evaluation/visualization.py` | Written |
+| Multi-seed orchestrator | `scripts/run_experiments.py` | Written (dry run checked) |
+
+**Planned experiments**
+
+| ID | Architecture | Strategy | Configs |
+| --- | --- | --- | --- |
+| B1 / B2 | SVTR-T / WaveNet-SVTR | character-level contrastive pretraining, then CTC fine-tune | `configs/B*/pretrain.yaml`, `finetune.yaml` |
+| C1 / C2 | SVTR-T / WaveNet-SVTR | line-level contrastive pretraining, then CTC fine-tune | `configs/C*/pretrain.yaml`, `finetune.yaml` |
+
+Fine-tune configs are exact copies of the from-scratch counterpart (A1 / A2) plus `model.init_from`, so only the
+initialisation differs. Line pretraining (C) uses the TRAIN split (+ synthetic lines) only; the textline CLI refuses
+val/test splits. Synthetic data for B and C needs Pillow with raqm for correct Khmer shaping (check
+`python -c "from PIL import features; print(features.check('raqm'))"`):
+
+    python scripts/data/generate_synthetic.py --mode graphemes   # -> data/built/synth_graphemes_v1 (B pretraining)
+    python scripts/data/generate_synthetic.py --mode lines       # -> data/built/synth_lines_v1 (optional, C pretraining)
+
+Fonts come from `configs/data/synth_v1.yaml` (Windows Khmer fonts + an optional `fonts/` folder). Expect ~150-250 MB
+for graphemes. Everything (pretrain, fine-tune with the same seed's encoder, test eval, benchmark, results table):
+
+    python scripts/run_experiments.py --exp A1 A2 B1 B2 C1 C2 --seeds 42 43 44 --skip-done --dry-run   # print the plan
+    python scripts/run_experiments.py --exp A1 A2 B1 B2 C1 C2 --seeds 42 43 44 --skip-done
+    python scripts/run_experiments.py --ablations arch pretrain --skip-done   # shortlist only; optional/ is skipped
+
+Single steps:
+
+    python -m training.pretrain_character --config configs/B1/pretrain.yaml --seed 42
+    python scripts/train.py --config configs/B1/finetune.yaml --seed 42 --init-from experiments/B1/pretrain_char_s42/encoder.pt
+    python scripts/evaluate.py --exp experiments/B1/finetune_s42
+    python -m evaluation.aggregate_results            # -> reports/results.md, reports/results.json
+
+**Order**
+
+1. Freeze A1 and A2 (`configs/A1/train.yaml`, `configs/A2/train.yaml`, `models/svtr.py`, `models/wavenet_svtr.py`;
+   commit + tag) before any comparative experiment; re-run their test evaluation once at epoch 500.
+2. Generate synthetic data, then look at `data/built/synth_graphemes_v1/samples/*.png`.
+3. Smoke-test each new pipeline with `data.limit: 200`, then run the matrix with `scripts/run_experiments.py`.
 
 ## Contributing
 
@@ -442,7 +446,7 @@ The code is released under the [MIT License](LICENSE). The license covers the co
 ## References
 
 Numbering runs across the three lists. Paper entries use the same wording as the paper
-(`docs/paper/build_paper.py`).
+(`docs/paper/khmer_ocr_paper.pdf`).
 
 ### Methods
 

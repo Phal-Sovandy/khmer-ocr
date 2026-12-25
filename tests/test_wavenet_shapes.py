@@ -40,13 +40,16 @@ def test_receptive_fields():
         m(x)[0, 32].sum().backward()
         nz = (x.grad[0].abs().sum(-1) > 0).nonzero().flatten()
         assert nz.max() - nz.min() + 1 == rf, (dil, nz.min(), nz.max())
+    h, w = 48, 1100                                   # the configs' input size: T = w // 4 = 275
     for dil, tok in [([1, 2, 4, 8], 197), ([1, 2, 3, 5], 149), ([1, 2, 1, 2], 89)]:
         m = build_wavenet_svtr(dict(DEFAULT, wavenet=dict(DEFAULT["wavenet"], dilations=dil)),
-                               (48, 800), 10)
+                               (h, w), 10)
         rf_tok, rf_px = width_receptive_field(m.encoder)
         print(f"dilations {dil}: per-block RF {receptive_field(dil)} tokens, "
-              f"whole-model width RF {rf_tok} tokens / {rf_px} px (T=200)")
+              f"whole-model width RF {rf_tok} tokens / {rf_px} px "
+              f"(= {rf_tok / (w // 4):.0%} of T={w // 4} at {h}x{w})")
         assert rf_tok == tok
+        assert rf_px == 7 + 4 * (tok - 1)
 
 
 def test_1d_mixes_width_only():

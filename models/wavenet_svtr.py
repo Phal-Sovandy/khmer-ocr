@@ -34,16 +34,22 @@ WaveNet residual + skip connections, see models/convolution_blocks.DilatedGlobal
 cycling one dilation per block. Reasons: (1) each global block is then a self-contained multi-scale
 mixer with RF 31 tokens, so it is "global" in the WaveNet sense on its own and ablations that move or
 remove a single block do not break the schedule; (2) with 6 global blocks the whole model reaches
->= the full 200-token sequence at 48x800 (cycling would give only 1 + 2*(1+2+4+8+1+2) = 37 tokens of
+197 tokens of width context, far more than cycling would give (1 + 2*(1+2+4+8+1+2) = 37 tokens of
 dilated context); (3) parameters match attention: L=4 layers cost 4*C^2 pointwise weights, the same
 as qkv + proj.
 
-Receptive field along width (tokens at stride 4, default config, 48x800):
+Unlike global attention, this receptive field is bounded: it does NOT span the whole line at the
+configs' input width (see below), so a frame only sees +-98 tokens (+-392 px) around itself.
+
+Receptive field along width (tokens at stride 4; independent of the input width, default config):
     [L]6[G]6 over depths (3,6,3): stage 1 = 3 L, stage 2 = 3 L + 3 G, stage 3 = 3 G.
     local 3x3 block: +2 each (6), global [1,2,4,8] block: +30 each (6), merging 3x3: +2 each (2).
-    Total = 1 + 6*2 + 6*30 + 2*2 = 197 tokens ~= 98% of T = 200
+    Total = 1 + 6*2 + 6*30 + 2*2 = 197 tokens = 7 + 4*(197-1) = 791 px
     ([1,2,3,5]: 1 + 12 + 6*22 + 4 = 149; [1,2,1,2]: 1 + 12 + 6*12 + 4 = 89)
-    (in pixels: 7 + 4*(197-1) = 791 px of 800). See width_receptive_field().
+    Coverage of the CTC sequence T = img_w // 4:
+        48x1100 (all configs, T = 275): 197 / 275 = ~72% of the steps, 791 of 1100 px
+        48x800  (T = 200):              197 / 200 = ~98%
+    See width_receptive_field().
 
 1D vs 2D: stage 1 (12 rows) and the local mixers stay fully 2D (3x3) so subscripts / diacritics
 above and below the base line are mixed with the base consonant; height is reduced only by the

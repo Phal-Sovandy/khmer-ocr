@@ -16,3 +16,7 @@ __pycache__/
 # OS / editor
 .DS_Store
 .ipynb_checkpoints/
+
+# paper sources: only docs/paper/khmer_ocr_paper.pdf is in Git
+docs/paper/*
+!docs/paper/khmer_ocr_paper.pdf

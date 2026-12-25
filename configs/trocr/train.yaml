@@ -17,7 +17,7 @@ model:
   pretrained: microsoft/trocr-base-handwritten
   max_target_length: 510    # decoder tokens; our longest line is ~490 tokens (~5.6 tokens per grapheme)
   num_beams: 1              # greedy decoding
-  gradient_checkpointing: false   # true if the GPU runs out of memory
+  gradient_checkpointing: true    # as in the reported run; set false if memory allows (faster)
 train:
   epochs: 20
   batch_size: 8
