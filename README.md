@@ -6,7 +6,7 @@
 
 <p><em>Handwritten Khmer text-line recognition: six models, one shared pipeline</em></p>
 
-<p><a href="docs/paper/khmer_ocr_paper.pdf"><b>Read the report (PDF)</b></a></p>
+<p><a href="docs/paper/khmer_ocr_paper.pdf"><b>Read the report (PDF)</b></a> · <a href="https://huggingface.co/kall-me-dy/khmer-ocr-models"><b>Models on Hugging Face</b></a></p>
 
 <p>
   <img src="https://img.shields.io/badge/models-6-ff4a1c" alt="Models: 6">
@@ -199,6 +199,10 @@ A local test page: upload one text-line image, pick a trained model, read the pr
     pip install fastapi "uvicorn[standard]" python-multipart     # only if you skipped requirements.txt
     python demo/app.py                                           # open http://127.0.0.1:8000
 
+No trained runs of your own? Download the models from
+[Hugging Face](https://huggingface.co/kall-me-dy/khmer-ocr-models) into `experiments/hf/`; step by step in
+[demo/instruction.md](demo/instruction.md).
+
 - The model list is every run under `experiments/` that has a `config.yaml` and a checkpoint (`best.pt`, else
   `last.pt`), with its best val CER (runs in `HIDDEN` in `demo/app.py` are left out; `--show-all` lists them). Pick one model, or **all models** to compare them side by side.
 - It shows the text, the confidence (CTC models), the time and the checkpoint epoch, plus **what the model saw**: the
@@ -210,6 +214,10 @@ A local test page: upload one text-line image, pick a trained model, read the pr
   to load a newer checkpoint.
 
 ### Hugging Face (models and demo Space)
+
+The six trained models: [huggingface.co/kall-me-dy/khmer-ocr-models](https://huggingface.co/kall-me-dy/khmer-ocr-models)
+(private for now). To run the demo with them, see [demo/instruction.md](demo/instruction.md). A Docker Space for
+the demo needs a Hugging Face PRO subscription, so the demo runs locally for now.
 
 `scripts/hf/` packages the six trained models for the Hub (weights only, as `model.safetensors`, with
 `config.yaml`, `vocab.json` and `meta.json`; no per-line predictions) and builds a Docker Space that runs the demo
@@ -390,7 +398,7 @@ Run every command from the repo root.
                           pretrain_character.py · pretrain_textline.py (python -m training.…)
     evaluation/           metrics · benchmark · aggregate_results · visualization (python -m evaluation.…)
     detection/ pipeline/  parked (full-page OCR)
-    demo/                 local test page: app.py (FastAPI server) · index.html (python demo/app.py)
+    demo/                 local test page: app.py (FastAPI server) · index.html · instruction.md (run with the HF models)
     notebooks/            test_samples.ipynb (predictions on dataset images) · eda.ipynb · test_data.ipynb ·
                           kaggle_train.ipynb + kaggle_training_instructions.pdf (training on Kaggle)
     tests/                python tests/<file>.py
