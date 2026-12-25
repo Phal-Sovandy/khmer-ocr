@@ -1,5 +1,5 @@
-"""Teammate CTC models (crnn, cnn_bilstm, resnet_crnn) through our factory, Trainer and scripts/evaluate.py.
-    python tests/test_teammate_models.py
+"""The other members' CTC models (crnn, cnn_bilstm, resnet_crnn) through our factory, Trainer and scripts/evaluate.py.
+    python tests/test_member_models.py
 """
 import importlib.util
 import os
@@ -28,7 +28,7 @@ def load_cfg(name):
 
 
 def test_shapes_and_params():
-    """Real configs: output (B, img_w/4, classes); parameter counts as reported by the teammates."""
+    """Real configs: output (B, img_w/4, classes); parameter counts as reported by their authors."""
     expected_m = {"crnn": (8.0, 9.5), "cnn_bilstm": (5.0, 7.0), "resnet_crnn": (3.5, 3.7)}
     for name, (lo, hi) in expected_m.items():
         cfg = load_cfg(name)
@@ -107,7 +107,7 @@ def test_train_and_evaluate(tmp):
 def main():
     test_shapes_and_params()
     test_backbone_lr()
-    tmp = tempfile.mkdtemp(prefix="khmer_teammates_test_")
+    tmp = tempfile.mkdtemp(prefix="khmer_member_models_test_")
     try:
         test_train_and_evaluate(tmp)
     finally:

@@ -1,4 +1,4 @@
-"""Text-line-level contrastive dataset (Phase 3, strategy C).
+"""Text-line-level contrastive dataset (contrastive pretraining, strategy C; next steps).
 
 Two augmented views of the same text line are a positive pair. Each item carries `tid`, an integer
 id per distinct *normalized* text: duplicate lines (in one source or across sources, e.g. a real

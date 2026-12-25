@@ -2,12 +2,12 @@
 
 Config keys (cfg["model"]):
     arch:            svtr (A1, default) | wavenet_svtr (A2) | trocr (reference model, models/trocr.py)
-                     teammate CTC models: crnn (models/crnn.py) | cnn_bilstm (models/cnn_bilstm.py)
+                     other members' CTC models: crnn (models/crnn.py) | cnn_bilstm (models/cnn_bilstm.py)
                      | resnet_crnn (models/resnet_crnn.py)
     hidden_size:     BiLSTM size (crnn, cnn_bilstm, resnet_crnn)
-    pretrained:      ImageNet backbone weights (resnet_crnn, default true)
+    pretrained:      ImageNet backbone weights (resnet_crnn, default true) | Hugging Face model id (trocr)
     backbone_lr:     separate learning rate for the pretrained backbone (resnet_crnn)
-    variant:         tiny | small            (svtr only)
+    variant:         tiny | small            (svtr, wavenet_svtr; only tiny is reported)
     drop_path_rate:  float
     wavenet:         dict of WaveNet-SVTR options (see models/wavenet_svtr.py)
     init_from:       optional path to a pretrained encoder checkpoint (B/C fine-tuning)

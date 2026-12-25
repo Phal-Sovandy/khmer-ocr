@@ -7,6 +7,7 @@ Reads <exp>/config.yaml, <exp>/vocab.json and <exp>/<ckpt> (default best.pt, sel
 trainer). Writes:
     <exp>/<split>_results.json      cer, wer, exact_acc, loss, n, OOV statistics, checkpoint info
     <exp>/<split>_predictions.tsv   idx, gt, pred, cer (per sample, grapheme CER)
+    (with --limit N both names get a _limitN suffix, so a debugging run never overwrites the real result)
 A checkpoint other than best.pt gets a suffix (test_results_last.json) so the reported result stays
 the val-selected one. Rule: report test ONCE per experiment; do not tune on these numbers.
 
@@ -153,6 +154,8 @@ def evaluate_run(exp_dir, ckpt="best.pt", split="test", batch_size=64, device=No
            "date": time.strftime("%Y-%m-%d %H:%M:%S")}
 
     tag = "" if ckpt == "best.pt" else "_" + os.path.splitext(os.path.basename(ckpt))[0]
+    if limit:                                         # a debugging subset never replaces the real result
+        tag += f"_limit{limit}"
     rp = os.path.join(exp_dir, f"{split}_results{tag}.json")
     pp = os.path.join(exp_dir, f"{split}_predictions{tag}.tsv")
     if split == "test" and os.path.exists(rp) and not quiet:

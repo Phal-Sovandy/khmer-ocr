@@ -1,4 +1,4 @@
-"""Experiment orchestrator for the recognition study (Phase 4).
+"""Experiment orchestrator for the recognition study.
 
     python scripts/run_experiments.py --exp A1 A2 B1 B2 C1 C2 [--seeds 42 43 44]
                               [--stage all|pretrain|finetune|eval|bench ...] [--dry-run] [--skip-done]
@@ -15,7 +15,8 @@ Per experiment and seed N (pretrained encoders are always the SAME seed's):
     evaluation.aggregate_results -> reports/results.{json,md}.
 
 Existing outputs: with --skip-done, finished steps are skipped (pretrain: encoder.pt; training: best.pt
-and log.jsonl reached train.epochs; eval: test_results.json; bench: benchmark_<device>.json) and
+and log.jsonl reached train.epochs; eval: test_results.json, unless the run was trained or resumed in the same
+plan; bench: benchmark_<device>.json) and
 unfinished training / pretraining is resumed from last.pt. Without --skip-done a step whose run dir
 already has a log.jsonl is refused (use --skip-done to resume, or --force to run again into it).
 Every command is printed before it runs; the first failure stops everything.
@@ -66,6 +67,7 @@ class Runner:
     def __init__(self, a):
         self.a = a
         self.done_cmds = set()
+        self.trained = set()          # run dirs trained or resumed in this plan: their old test result is stale
         self.ran = []
         self.bench_device = a.bench_device
         if self.bench_device == "auto":
@@ -173,13 +175,14 @@ class Runner:
         else:
             self.existing_guard(rd)
             why = "fine-tune" if init_from else "train"
+        self.trained.add(rd)
         self.exec(cmd, why)
         return rd
 
     def evaluate(self, rd):
         if not self.stage_on("eval"):
             return
-        if self.a.skip_done and os.path.isfile(f"{rd}/test_results.json"):
+        if self.a.skip_done and os.path.isfile(f"{rd}/test_results.json") and rd not in self.trained:
             return self.skip("eval", rd)
         self.exec([PY, "scripts/evaluate.py", "--exp", rd, "--split", "test",
                    "--batch-size", str(self.a.eval_batch_size)], "test, val-selected best.pt")

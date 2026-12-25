@@ -1,4 +1,4 @@
-"""CNN + BiLSTM + CTC (teammate model, branch `feature/cnn-bilstm-ctc`, CPS168; ported from their notebook).
+"""CNN + BiLSTM + CTC (member model, branch `feature/cnn-bilstm-ctc`, CPS168; ported from their notebook).
 
 CNN (conv-BN-ReLU blocks) -> flatten channels x remaining height -> linear projection -> 2-layer BiLSTM -> CTC.
 Input (B, 3, H, W) from our preprocessing, converted to grayscale as in the original -> logits (B, W/4, classes).

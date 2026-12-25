@@ -52,7 +52,7 @@ and, if needed, what changed and why.
 Tests are plain scripts:
 
     python tests/test_svtr_shapes.py
-    python tests/test_teammate_models.py
+    python tests/test_member_models.py
     # ... see README: Tests for the full list
 
 Smoke test any training change on 200 rows per split, then delete the run folder:

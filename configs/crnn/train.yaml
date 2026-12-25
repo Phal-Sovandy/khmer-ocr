@@ -1,5 +1,5 @@
-# CRNN: VGG-style CNN + 2-layer BiLSTM + CTC (teammate model from branch `crnn`; models/crnn.py).
-# Same data, trainer, augmentation and evaluation as A1; hyperparameters from the teammate's config.
+# CRNN: VGG-style CNN + 2-layer BiLSTM + CTC (member model from branch `crnn`; models/crnn.py).
+# Same data, trainer, augmentation and evaluation as A1; hyperparameters from the member's config.
 #   python scripts/train.py --config configs/crnn/train.yaml
 name: crnn
 seed: 42

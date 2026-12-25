@@ -1,4 +1,4 @@
-"""ResNet-18 + BiLSTM + CTC (teammate model, branch `feature/khmer-ocr-resnet18-ctc`, Hangcheavchhi).
+"""ResNet-18 + BiLSTM + CTC (member model, branch `feature/khmer-ocr-resnet18-ctc`, Hangcheavchhi).
 
 RECONSTRUCTED from the method section of their README: the branch only contains an older script without the
 ResNet code. Check it against their real code before reporting results. README description:

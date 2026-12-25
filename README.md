@@ -20,13 +20,13 @@
 
 </div>
 
-Khmer handwritten text-line recognition. Each team member builds one recognition model; all models share one data
+Khmer handwritten text-line recognition. Each team member builds a recognition model (one member builds two); all models share one data
 pipeline, trainer and evaluation, so their results are directly comparable. An optional DBNet++ detector for
 full-page OCR is parked (`detection/`, `pipeline/`).
 
 ## Team and models
 
-| Member | GitHub | Model | Type | Code | Config | Status (23 December 2026) |
+| Member | GitHub | Model | Type | Code | Config | Status (25 December 2026) |
 | --- | --- | --- | --- | --- | --- | --- |
 | Phal Sovandy | Phal-Sovandy | **SVTR-T** (+ WaveNet-SVTR, see [SVTR](#svtr-phal-sovandy)) | vision transformer, CTC | `models/svtr.py` | `configs/A1/train.yaml` | SVTR-T and WaveNet-SVTR training to 500 epochs: test CER 17.5% and 16.6% so far (checkpoints at epochs 206 and 189) |
 | Vann Vat | monotai | **TrOCR** (pretrained `microsoft/trocr-base-handwritten`, fine-tuned) | ViT encoder + Transformer decoder | `models/trocr.py` | `configs/trocr/train.yaml` | Finished, 20 epochs (20 min per epoch, 7 h): best val CER 16.4% (epoch 18), test CER 18.4% |
@@ -56,20 +56,18 @@ Test results per source, as **CER / exact match** (lower CER and higher exact ma
 | Model | SoyVitou (225) | Thareah (133) | CADT gold (217) | LaySopanha (304) |
 | --- | --- | --- | --- | --- |
 | CNN-BiLSTM | 9.0% / 65.8% | 23.4% / 7.5% | 11.4% / 25.8% | 6.8% / 56.6% |
-| ResNet-18 CRNN | 10.3% / – | 25.2% / – | 15.6% / 21.2% | 7.9% / – |
+| ResNet-18 CRNN | 10.3% / 64.9% | 25.2% / 6.0% | 15.6% / 21.2% | 7.9% / 55.6% |
 | WaveNet-SVTR (tiny) | 9.4% / 62.7% | 25.9% / 3.8% | 16.6% / 19.4% | 8.8% / 50.3% |
 | SVTR-T | 10.7% / 57.8% | 27.1% / 3.0% | 17.6% / 13.8% | 9.0% / 50.0% |
 | TrOCR | 12.9% / 65.8% | 30.9% / 6.8% | 18.2% / 20.7% | 6.6% / 63.8% |
 | CRNN | 12.1% / 56.9% | 27.3% / 5.3% | 22.2% / 10.6% | 10.0% / 47.7% |
 
-– = exact match not yet filled in (from `by_source` in that run's `test_results.json`).
-
 - Thareah is the hardest source for every model: its lines are the longest (median 25 graphemes), so almost every
   line has at least one error (exact match 3–8%).
 - 49 of the 11,646 test graphemes never occur in training, so no model can reach a CER below 0.42%.
 
-Params are counted with the `lines_v2` grapheme vocabulary (1,871 classes incl. blank). Numbers come from
-`<run>/test_results.json` (`scripts/evaluate.py --split test`). The CRNN run was trained as
+CTC model params are counted with the `lines_v2` grapheme vocabulary (1,871 classes incl. blank); TrOCR keeps its own
+50,265-token vocabulary. Numbers come from `<run>/test_results.json` (`scripts/evaluate.py --split test`). The CRNN run was trained as
 `experiments/crnn_fast/crnn` (120 epochs, batch 32, `train.restart_epochs: 118`) and its files were moved to `experiments/crnn`. CER is over graphemes; checkpoints are selected on val, and test is used only for reporting.
 
 Speed and size (`python -m evaluation.benchmark`, forward pass only, median, at each model's own input size;
@@ -84,8 +82,10 @@ RTX 5060 Ti, and Ryzen 7 9800X3D with 8 threads; 50 timed runs on GPU, 30 on CPU
 | CNN-BiLSTM | 7.2M | 27.9 | 20.7 ms | 3.1 ms | 40.4 ms | 114 MB |
 
 TrOCR is not in this table: it decodes autoregressively (one decoder pass per token), so a single forward pass does
-not measure its speed and it was not timed on this machine. Greedy CTC
-decoding is not included. Results: `<run>/benchmark_cuda.json` and `benchmark_cpu.json`. GFLOPs are from the CUDA run:
+not measure its speed and it was not timed on this machine; as a rough guide, decoding the 879 test lines greedily at
+batch 8 takes about 200 s (about 0.23 s per line, data loading included). Greedy CTC decoding is not included.
+Results: `<run>/benchmark_cuda.json` and `benchmark_cpu.json` (the ResNet-18 CRNN row comes from a separate benchmark
+run). GFLOPs are from the CUDA run:
 the FLOP counter counts attention only on CUDA (the CPU file gives 9.9 for SVTR-T), and SVTR-T's local attention is
 computed as masked full attention, so its count includes the masked part.
 
@@ -101,7 +101,7 @@ Every model uses the same:
 
 Models only differ in `models/<model>.py` and in their config (`model:` and `train:` settings, input size).
 Every run uses the same lines: the length cap is min(`max_graphemes` = 200, `data.max_label_len`); models whose
-`img_w // 4` is below 200 (TrOCR) set `data.max_label_len: 275`.
+`img_w // 4` differs from 275 (TrOCR, CNN-BiLSTM, ResNet-18 CRNN) set `data.max_label_len: 275`.
 
 ![Shared pipeline: data, preprocessing, one model per member, decoding, scoring](docs/architectures/pipeline.png)
 
@@ -178,7 +178,8 @@ the recipe before the comparative runs, never between them.
   (its `vocab.json` would otherwise be reused by the real run).
 - The vocab is built from **train labels only**; unknown graphemes in val/test count as errors.
 - CER sits at 1.0 for the first epochs of a CTC model while it predicts only blanks. That is normal.
-- Speed and size: `python -m evaluation.benchmark --config configs/<model>/train.yaml --device cpu`.
+- Speed and size: `python -m evaluation.benchmark --config configs/<model>/train.yaml --device cpu --vocab-size 1871`
+  (with a trained run, `--exp <run>` uses its own vocabulary).
 - Error report: `python -m evaluation.visualization errors --exp <run> --n 30 --out reports/errors_<model>.html`.
 - Quick look at predictions: `notebooks/test_samples.ipynb`.
 - **Training on Kaggle:** `notebooks/kaggle_train.ipynb` (set `RUN`, then Save & Run All; it stops before Kaggle's 12 h
@@ -211,7 +212,7 @@ A local test page: upload one text-line image, pick a trained model, read the pr
 2. Register it in `models/factory.py` under a new `model.arch`.
 3. Copy `configs/A1/train.yaml` to `configs/<model>/train.yaml`, change `model:`, `train:`, `img_h`/`img_w` and
    `out_dir`; keep `data.lines` and `data.unit`, and set `data.max_label_len: 275` if your `img_w // 4` differs.
-4. Add a test in `tests/` (see `tests/test_teammate_models.py`) and run a smoke test with `data.limit: 200`.
+4. Add a test in `tests/` (see `tests/test_member_models.py`) and run a smoke test with `data.limit: 200`.
 
 ### Team rules
 
@@ -223,7 +224,7 @@ A local test page: upload one text-line image, pick a trained model, read the pr
 
 `python tests/<file>.py`: `test_svtr_shapes.py`, `test_wavenet_shapes.py`, `test_contrastive.py`,
 `test_contrastive_data.py`, `test_evaluation.py`, `test_line_sources.py`, `test_detection.py`, `test_trocr.py`,
-`test_teammate_models.py`. All pass (`test_teammate_models.py` was checked on the training machine).
+`test_member_models.py`. All pass.
 
 ## Models
 

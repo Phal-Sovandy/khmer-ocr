@@ -1,5 +1,5 @@
-# CNN + BiLSTM + CTC (teammate model from branch `feature/cnn-bilstm-ctc`; models/cnn_bilstm.py).
-# Same data, trainer, augmentation and evaluation as A1; model and optimizer settings from the teammate's notebook.
+# CNN + BiLSTM + CTC (member model from branch `feature/cnn-bilstm-ctc`; models/cnn_bilstm.py).
+# Same data, trainer, augmentation and evaluation as A1; model and optimizer settings from the member's notebook.
 #   python scripts/train.py --config configs/cnn_bilstm/train.yaml
 name: cnn_bilstm
 seed: 42

@@ -15,7 +15,7 @@ data:
 model:
   arch: trocr
   pretrained: microsoft/trocr-base-handwritten
-  max_target_length: 510    # decoder tokens; our longest line is ~490 tokens (~5.6 tokens per grapheme)
+  max_target_length: 510    # decoder tokens; our longest line is ~490 tokens (~5.2-5.4 tokens per grapheme)
   num_beams: 1              # greedy decoding
   gradient_checkpointing: true    # as in the reported run; set false if memory allows (faster)
 train:
@@ -28,7 +28,7 @@ train:
   restart_mult: 1
   min_lr: 0.000001
   grad_clip: 1.0
-  amp: true                 # bf16 mixed precision on CUDA
+  amp: true                 # mixed precision on CUDA (bf16, or fp16 on GPUs without bf16 such as T4)
   num_workers: 4
   deterministic: false
 out_dir: experiments/trocr  # run dir = experiments/trocr/<name>

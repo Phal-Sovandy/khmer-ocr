@@ -25,7 +25,7 @@ train:
   restart_mult: 1
   min_lr: 0.000001
   grad_clip: 5.0
-  amp: true               # bf16 mixed precision on CUDA (CTC loss stays float32)
+  amp: true               # mixed precision on CUDA: bf16, or fp16 on GPUs without bf16 such as T4 (CTC loss stays float32)
   num_workers: 4
   deterministic: false
 out_dir: experiments/C1

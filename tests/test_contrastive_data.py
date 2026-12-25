@@ -1,4 +1,4 @@
-"""Phase 3 data checks: grapheme rendering + completeness, both contrastive datasets.
+"""Contrastive-pretraining data checks: grapheme rendering + completeness, both contrastive datasets.
 
   python tests/test_contrastive_data.py [--out DIR]   (writes a few PNGs to DIR if given)
 """

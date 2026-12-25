@@ -1,4 +1,4 @@
-"""DBNet++ (Liao et al., TPAMI 2022): ResNet backbone -> FPN -> Adaptive Scale Fusion -> DB head.
+"""DBNet++ (Liao et al., TPAMI 2023): ResNet backbone -> FPN -> Adaptive Scale Fusion -> DB head.
 Deviation from the paper: no deformable convolutions in the backbone."""
 import torch
 import torch.nn as nn

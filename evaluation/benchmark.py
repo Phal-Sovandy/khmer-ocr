@@ -3,8 +3,8 @@
     python -m evaluation.benchmark --exp experiments/A1/svtr_tiny_aug_s42 [more runs] --device cuda
     python -m evaluation.benchmark --config configs/A1/train.yaml configs/A2/train.yaml --device cpu
 
-Measures, for one fixed input size (the run's data.img_h x data.img_w, 48x1100 for all main
-experiments; a warning is printed otherwise):
+Measures, for one fixed input size (the run's data.img_h x data.img_w; the reference size is 48x1100,
+the SVTR models' input, and a warning is printed for other sizes, which are still timed as given):
     params           total, encoder only, CTC head
     flops / macs     one forward pass, batch 1, torch.utils.flop_counter.FlopCounterMode
                      (counts matmul / conv / bmm / attention; norms, activations and softmax are not

@@ -89,7 +89,7 @@ class LineAugment:
 
 
 # ---------------------------------------------------------------------------
-# Contrastive views (Phase 3 pretraining). LineAugment above is unchanged.
+# Contrastive views (contrastive pretraining). LineAugment above is unchanged.
 # ---------------------------------------------------------------------------
 
 def _ink_bbox(img, fill, thr=50):

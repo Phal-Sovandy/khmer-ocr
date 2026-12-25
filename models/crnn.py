@@ -1,4 +1,4 @@
-"""CRNN: VGG-style CNN + 2-layer BiLSTM + CTC (teammate model, branch `crnn`, araeht).
+"""CRNN: VGG-style CNN + 2-layer BiLSTM + CTC (member model, branch `crnn`, araeht).
 
 Input (B, 3, 32, W) from our preprocessing -> CTC logits (B, W/4, num_classes), like SVTR.
 The CNN reduces the height 32 -> 1 (four poolings of 2, then a (2,1) conv), so data.img_h must be 32.

@@ -126,21 +126,28 @@ def vocab_report(splits, unit):
               f"distinct OOV {len(set(oov))} e.g. {list(Counter(oov))[:10]}")
 
 
+def _label(s, i):
+    """Label text for printing; CADT gold labels are course-only, so they are never printed."""
+    if s.get("source") is not None and s["source"][i] == "cadt_gold":
+        return "<cadt_gold label not shown>"
+    return repr(s["texts"][i][:60])
+
+
 def outliers(s, dens, k=10):
     print(f"\n=== outliers (train) — worth eyeballing ===")
     order = np.argsort(-s["scaled_w"])[:k]
     print("  widest after resize:")
     for i in order:
-        print(f"    #{i:<7} {int(s['w'][i])}x{int(s['h'][i])} -> w {int(s['scaled_w'][i])}  len {s['n_units'][i]}  {s['texts'][i][:60]!r}")
+        print(f"    #{i:<7} {int(s['w'][i])}x{int(s['h'][i])} -> w {int(s['scaled_w'][i])}  len {s['n_units'][i]}  {_label(s, i)}")
     print("  longest labels:")
     for i in np.argsort(-s["n_units"])[:k]:
-        print(f"    #{i:<7} len {s['n_units'][i]}  w@h {int(s['scaled_w'][i])}  {s['texts'][i][:60]!r}")
+        print(f"    #{i:<7} len {s['n_units'][i]}  w@h {int(s['scaled_w'][i])}  {_label(s, i)}")
     print("  suspicious density (very few px per unit -> label/image mismatch?):")
     for i in np.argsort(dens)[:k]:
-        print(f"    #{i:<7} {dens[i]:.1f} px/unit  w@h {int(s['scaled_w'][i])}  len {s['n_units'][i]}  {s['texts'][i][:60]!r}")
+        print(f"    #{i:<7} {dens[i]:.1f} px/unit  w@h {int(s['scaled_w'][i])}  len {s['n_units'][i]}  {_label(s, i)}")
     print("  suspicious density (very many px per unit -> missing text in label?):")
     for i in np.argsort(-dens)[:k]:
-        print(f"    #{i:<7} {dens[i]:.1f} px/unit  w@h {int(s['scaled_w'][i])}  len {s['n_units'][i]}  {s['texts'][i][:60]!r}")
+        print(f"    #{i:<7} {dens[i]:.1f} px/unit  w@h {int(s['scaled_w'][i])}  len {s['n_units'][i]}  {_label(s, i)}")
 
 
 def plots(s, img_h, img_w, out):

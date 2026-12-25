@@ -42,7 +42,6 @@ CACHE, LOCK = {}, Lock()
 # Runs left out of the model list and "all" (ids as /models gives them). --show-all lists them again.
 HIDDEN = {
     "A1_svtr_tiny_aug-hf-trained",      # old 200-epoch SVTR-T run on the HF data only, not comparable
-    "A2/wavenet_svtr_small_s42",        # WaveNet-SVTR small: early in training
 }
 
 app = FastAPI(title="Khmer OCR model test",
@@ -182,7 +181,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--host", default="127.0.0.1", help="127.0.0.1 = this computer only")
     ap.add_argument("--port", type=int, default=8000)
-    ap.add_argument("--device", default="auto", help="auto | cpu | cuda")
+    ap.add_argument("--device", default="auto", help="auto | cpu | cuda | mps")
     ap.add_argument("--show-all", action="store_true", help="also list the runs in HIDDEN")
     a = ap.parse_args()
     global DEVICE

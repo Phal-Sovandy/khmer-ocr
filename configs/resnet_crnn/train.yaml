@@ -1,4 +1,4 @@
-# ResNet-18 (ImageNet) + BiLSTM + CTC (teammate model from branch `feature/khmer-ocr-resnet18-ctc`;
+# ResNet-18 (ImageNet) + BiLSTM + CTC (member model from branch `feature/khmer-ocr-resnet18-ctc`;
 # models/resnet_crnn.py, reconstructed from their README). Same data, trainer, augmentation and evaluation as A1.
 #   python scripts/train.py --config configs/resnet_crnn/train.yaml
 name: resnet_crnn
@@ -6,7 +6,7 @@ seed: 42
 data:
   lines: configs/data/lines_v2.yaml
   unit: grapheme
-  img_h: 64                 # height 64 beat 48 in the teammate's runs
+  img_h: 64                 # height 64 beat 48 in the member's runs
   img_w: 1464               # A1's 1100 scaled to height 64; 366 CTC time steps
   max_label_len: 275        # A1's length cap, so it sees exactly the same lines
   augment: true

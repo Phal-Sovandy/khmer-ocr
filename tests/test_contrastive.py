@@ -1,4 +1,4 @@
-"""Phase 3 contrastive pretraining: loss, model, loop, and encoder transfer to CTC fine-tuning.
+"""Contrastive pretraining: loss, model, loop, and encoder transfer to CTC fine-tuning.
 
     python -m pytest tests/test_contrastive.py -q        (or: python tests/test_contrastive.py)
 """

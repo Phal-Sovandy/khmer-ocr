@@ -1,4 +1,4 @@
-"""Synthetic Khmer data for Phase 3 contrastive pretraining (recognition only).
+"""Synthetic Khmer data for contrastive pretraining (next steps B/C) (recognition only).
 
   python scripts/data/generate_synthetic.py --mode graphemes     # -> data/built/synth_graphemes_v1
   python scripts/data/generate_synthetic.py --mode lines         # -> data/built/synth_lines_v1

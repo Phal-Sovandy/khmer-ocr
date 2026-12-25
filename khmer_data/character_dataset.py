@@ -1,4 +1,4 @@
-"""Grapheme-level contrastive dataset (Phase 3, strategy B).
+"""Grapheme-level contrastive dataset (contrastive pretraining, strategy B; next steps).
 
 Reads an HF dataset with columns image (PIL) and grapheme (str), e.g. data/built/synth_graphemes_v1
 made by scripts/data/generate_synthetic.py --mode graphemes. Each item is two independently augmented
