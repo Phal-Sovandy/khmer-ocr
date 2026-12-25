@@ -14,3 +14,4 @@ uharfbuzz                 # optional: Khmer shaping for the README logo (docs/ar
 fastapi                   # optional: local model test page (demo/app.py)
 uvicorn[standard]         # optional: serves demo/app.py
 python-multipart          # optional: image upload in demo/app.py
+python-docx               # optional: builds the paper (docs/paper/build_paper.py)
