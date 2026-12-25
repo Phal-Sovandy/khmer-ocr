@@ -62,6 +62,8 @@
           display: inline-flex; align-items: center; gap: 6px; }
   .repo:hover, .member:hover .who { color: var(--accent); }
   .repo svg { width: 16px; height: 16px; fill: currentColor; }
+  .repo + .repo { margin-left: 18px; }
+  .repo .hf { font-size: 15px; line-height: 16px; }
 
   .team { max-width: 960px; margin: 22px auto 0; display: grid; gap: 10px;
           grid-template-columns: repeat(5, 1fr); }
@@ -90,11 +92,15 @@
     <img class="logo" src="/logo.png" alt="Khmer OCR logo: ខ្មែរ in handwritten ASCII art">
     <div>
       <h1>Khmer Handwritten OCR</h1>
-      <p class="desc">Handwritten Khmer text-line recognition: five models, one shared pipeline.
+      <p class="desc">Handwritten Khmer text-line recognition: six models, one shared pipeline.
         SVTR (with its WaveNet-SVTR variant), CRNN, CNN-BiLSTM, ResNet-18 CRNN and TrOCR, trained and compared on the same data.</p>
       <a class="repo" href="https://github.com/Phal-Sovandy/khmer-ocr" target="_blank" rel="noopener">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
         github.com/Phal-Sovandy/khmer-ocr
+      </a>
+      <a class="repo" href="https://huggingface.co/kall-me-dy/khmer-ocr-models" target="_blank" rel="noopener">
+        <span class="hf" aria-hidden="true">🤗</span>
+        Models on Hugging Face
       </a>
     </div>
   </div>
