@@ -17,9 +17,10 @@ __pycache__/
 .DS_Store
 .ipynb_checkpoints/
 
-# paper sources: only docs/paper/khmer_ocr_paper.pdf is in Git
+# paper sources: only the paper PDF and the slides PDF are in Git
 docs/paper/*
 !docs/paper/khmer_ocr_paper.pdf
+!docs/paper/Team 04 - Khmer Handwritten OCR — Final Project.pdf
 
 # Hugging Face export (weights): built by scripts/hf/, never committed
 hf_export/

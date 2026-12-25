@@ -6,7 +6,7 @@
 
 <p><em>Handwritten Khmer text-line recognition: six models, one shared pipeline</em></p>
 
-<p><a href="docs/paper/khmer_ocr_paper.pdf"><b>Read the report (PDF)</b></a> · <a href="https://huggingface.co/kall-me-dy/khmer-ocr-models"><b>Models on Hugging Face</b></a></p>
+<p><a href="docs/paper/khmer_ocr_paper.pdf"><b>Read the report (PDF)</b></a> · <a href="docs/paper/Team%2004%20-%20Khmer%20Handwritten%20OCR%20%E2%80%94%20Final%20Project.pdf"><b>Slides (PDF)</b></a> · <a href="https://huggingface.co/kall-me-dy/khmer-ocr-models"><b>Models on Hugging Face</b></a></p>
 
 <p>
   <img src="https://img.shields.io/badge/models-6-ff4a1c" alt="Models: 6">
@@ -42,7 +42,7 @@ Test set: 879 lines from all four sources; the CADT gold part (217 lines) has on
 Lower CER is better. **Provisional:** runs marked *in training* were tested at their best checkpoint so far and will
 be re-tested once at epoch 500. ResNet-18 CRNN kept the cosine schedule of a 500-epoch run and was stopped at epoch
 100 with its learning rate still at 91% of its peak, so it is unfinished too and should be re-run with a 100-epoch
-schedule. Full write-up: [docs/paper/khmer_ocr_paper.pdf](docs/paper/khmer_ocr_paper.pdf).
+schedule. Full write-up: [docs/paper/khmer_ocr_paper.pdf](docs/paper/khmer_ocr_paper.pdf); slides: [final presentation (PDF)](docs/paper/Team%2004%20-%20Khmer%20Handwritten%20OCR%20%E2%80%94%20Final%20Project.pdf).
 
 | Model | Params | Input | Checkpoint | Test CER | Exact match | Gold CER | Run |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -406,7 +406,7 @@ Run every command from the repo root.
     notebooks/            test_samples.ipynb (predictions on dataset images) · eda.ipynb · test_data.ipynb ·
                           kaggle_train.ipynb + kaggle_training_instructions.pdf (training on Kaggle)
     tests/                python tests/<file>.py
-    docs/                 project proposal · paper/khmer_ocr_paper.pdf ·
+    docs/                 project proposal · paper/ (khmer_ocr_paper.pdf, slides PDF) ·
                           architectures/ (diagrams + draw_architectures.py, draw_demo.py, draw_logo.py, draw_social.py) ·
                           logo.png/.txt · social_preview.png
     data/                 raw/ (downloaded datasets) · built/ (generated)      — not in Git
